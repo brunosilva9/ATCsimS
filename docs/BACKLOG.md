@@ -229,7 +229,8 @@ la SID hacia su punto de salida.
 ### N-03 · Corrección de datos detectados en Firestore
 
 **Contexto.** En la revisión de noviembre de 2026 se detectaron registros que afectan el cálculo
-o la integridad de la base.
+o la integridad de la base. Los de TOY y EL449 salieron en la revisión del 8 de diciembre de 2026,
+hecha para el simulador radar (N-13).
 
 | Registro | Problema | Efecto |
 |---|---|---|
@@ -241,6 +242,8 @@ o la integridad de la base.
 | Tipo C295 | Nombre «FL250»; corresponde a «Airbus C295» | Nombre erróneo en Navegación y en /admin |
 | Tipo B789 | Estela «J» (súper), reservada al A388; el B787-9 es «H» | Estela errónea en Navegación; hoy no entra en el cálculo |
 | DONTI5B, fix DONTI, y EROLO6E, fix TEGEB | Sin número de secuencia | Orden del tramo indefinido |
+| Fix TOY | Longitud −30,2763889, igual a su latitud; debe estar cerca de −71 | El VOR queda en el Atlántico: un directo hacia él da una distancia errónea, y en el mapa (N-05) aparecería fuera de Chile |
+| Fix EL449 | Sin tipo y con alcance «STAR», que no es un alcance válido | No cuenta como parte del TMA ni se clasifica como punto DME |
 
 **Criterios de aceptación.** Todos los registros de la tabla corregidos y verificados en Navegación,
 y una nueva auditoría (skill `firestore-auditoria`) sin campos obligatorios vacíos en `fixes` ni en
@@ -311,6 +314,98 @@ Node 24.
 
 - Versión de Node para CI y `engines`: una LTS con soporte vigente; la de desarrollo local es 24.
 
+### N-13 · Datos de vigilancia radar del TMA
+
+**Contexto.** El simulador radar ([RadarSimSquare](https://github.com/brunosilva9/RadarSimSquare))
+lee la base de ATCsimS desde Firestore y la usa sin escribirla. Sin la posición de las antenas no
+puede generar ningún blanco. En la revisión del 8 de diciembre de 2026:
+
+- los 3 documentos de `radars` no tienen coordenadas ni elevación, y la velocidad de giro se llama
+  `rpn`;
+- ninguno de los 48 aeródromos tiene coordenadas, tampoco SCEL;
+- las 4 pistas no tienen umbrales;
+- no existe la variación magnética;
+- de los 51 fixes que usan los procedimientos SUR, 18 no tienen coordenadas: 7 waypoints (ARSEV,
+  DONTI, ESKUL, GENPO, SEKSU, SUPRA, VOVPO), 10 puntos DME sin radial ni distancia (D25AMB, D26VTN,
+  D32DGO, D36TBN, D43AMB, EL220, EL250, EL370, EL401, EL449) y el punto de altitud 4000FT.
+
+Las coordenadas de aeródromos y fixes también son la etapa 1 de N-05: se usa el modelo de datos
+de [PLAN_MAPA.md](PLAN_MAPA.md) §6 para no hacerlo dos veces.
+
+**Alcance.**
+
+1. `radars`: latitud, longitud y elevación de la antena; renombrar `rpn` a `rpm`, con migración de
+   los documentos.
+2. `aerodromes`: latitud, longitud y elevación, empezando por SCEL.
+3. `runways`: coordenadas y elevación de ambos umbrales de las 4 pistas de SCEL.
+4. Variación magnética de SCEL, en `tma` o en el aeródromo.
+5. `fixes`: coordenadas de los 7 waypoints; para los 10 puntos DME, radioayuda, radial y distancia,
+   con la posición calculada a partir de ellos.
+6. Edición de todos los campos nuevos desde `/admin`, siguiendo la skill `nueva-coleccion`.
+
+**Criterios de aceptación.**
+
+- Los tres radares, SCEL y sus cuatro umbrales tienen coordenadas y elevación en Firestore.
+- Los 51 fixes de los procedimientos SUR tienen posición o, en el caso de 4000FT, están marcados
+  como punto de altitud.
+- La pantalla «Datos» del simulador radar los muestra completos.
+
+**Decisiones pendientes.**
+
+- Fuente de la posición de las antenas: la dependencia o el AIP (ENR 1.6).
+- Dónde se guarda la variación magnética y con qué época.
+
+### N-14 · Tipos de la base en `core`
+
+**Contexto.** `@brunosilva9/atcsims-core` 0.1.0 no exporta tipos para `radars`, `aerodromes`,
+`operators`, `units`, `approaches` ni el documento `tma`: solo existen en
+`apps/web/src/state/navdata.ts`. El simulador radar los necesita para leer la base sin
+redefinirlos, y una copia propia se desalinearía con cada campo nuevo.
+
+**Alcance.**
+
+1. Mover esos tipos a `core`, con los campos nuevos de N-13 y N-15.
+2. Importarlos en `apps/web` desde `core`.
+3. Publicar una versión de los paquetes (`npm run release:packages`).
+
+**Criterios de aceptación.** `apps/web` y el simulador radar importan los mismos tipos desde
+`core`, y `typecheck` pasa en los dos repositorios.
+
+**Depende de.** N-13, para no publicar dos veces.
+
+### N-15 · Designador radiotelefónico de los operadores
+
+**Contexto.** La voz del simulador radar dice el indicativo de cada vuelo. Sin el designador
+radiotelefónico (Doc 8585 de OACI: «LAN», «SKY») solo puede deletrear el código OACI del operador.
+Los 36 operadores de Firestore tienen prefijo, nombre y país, pero no designador.
+
+**Alcance.** Campo `telephony` en `operators`, opcional y editable desde `/admin`.
+
+**Criterios de aceptación.** Los operadores de los vuelos de ejemplo tienen su designador cargado.
+
+### N-16 · Rol `pseudopiloto` y reglas de las colecciones del radar
+
+**Contexto.** El simulador radar guarda en el mismo proyecto de Firebase sus escenarios, sesiones
+multipuesto y resultados, y necesita un rol nuevo para quien opera las aeronaves. Las reglas viven
+solo en `firestore.rules` de este repositorio. El borrador está en el anexo B de
+[PLAN.md del radar](https://github.com/brunosilva9/RadarSimSquare/blob/main/docs/PLAN.md).
+
+**Alcance.**
+
+1. Colecciones `radarScenarios`, `radarSafetyNetProfiles`, `radarSessions` (con las
+   subcolecciones `world`, `events` y `snapshots`) y `radarRuns`.
+2. Rol `pseudopiloto` en `users`.
+3. Pruebas de las reglas con el emulador de Firestore, y publicación en la consola.
+
+**Criterios de aceptación.**
+
+- Un alumno no lee una sesión de la que no participa ni escribe eventos a nombre de otro.
+- Nadie modifica ni borra un evento.
+- Ninguna regla existente de ATCsimS cambia de comportamiento.
+
+**Depende de.** RadarSimSquare N-08 (escenarios y resultados) y N-09 (sesiones y rol), donde el
+borrador se ajusta.
+
 ---
 
 ## Maybe
@@ -353,3 +448,17 @@ tiene valor didáctico. Un catálogo de conflictos tipo permitiría pedir situac
 La definición de cada colección (N-08) explica la colección completa, pero no cada campo: «MCL»,
 «Alcance» o «Fixes donde se exige» siguen sin explicación en el formulario de edición. Una ayuda
 breve junto a cada campo reduciría los errores de carga del ATC.
+
+### M-11 · Geometría de esperas y aproximaciones
+
+Las 9 esperas solo tienen niveles, y las 9 aproximaciones, IAF y DA/MDA. Para que el simulador
+radar las vuele hacen falta el rumbo de acercamiento, el sentido de viraje y el alejamiento de cada
+espera, y el curso final, el FAF/FAP, el ángulo de senda y el umbral de cada aproximación. Se
+promueve cuando el radar promueva su M-02.
+
+### M-12 · Sectores, áreas restringidas y altitudes mínimas de vigilancia
+
+El traspaso entre sectores y las alertas de área (APW) y de altitud mínima (MSAW) del simulador
+radar necesitan polígonos de sectores y de áreas restringidas, peligrosas y prohibidas, y las
+altitudes mínimas de vigilancia por área. Amplía la colección `airspaces` que planifica N-05 y
+agrega `minimumAltitudes`. Se promueve cuando el radar promueva su M-01, M-04 o M-05.
