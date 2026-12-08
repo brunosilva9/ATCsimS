@@ -28,11 +28,12 @@ jobs:
   publish:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
-          node-version: 20
+          # La misma versión que en local (.nvmrc): una LTS con soporte vigente.
+          node-version-file: .nvmrc
           cache: npm
           # Escribe el .npmrc que lleva el scope a GitHub Packages con NODE_AUTH_TOKEN.
           registry-url: https://npm.pkg.github.com

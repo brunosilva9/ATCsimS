@@ -271,10 +271,10 @@ se puede lanzar a mano desde la pestaña Actions, y publica la versión que teng
      contents: read
      packages: read
    steps:
-     - uses: actions/checkout@v4
-     - uses: actions/setup-node@v4
+     - uses: actions/checkout@v7
+     - uses: actions/setup-node@v7
        with:
-         node-version: 20
+         node-version: 24
          registry-url: https://npm.pkg.github.com
          scope: '@brunosilva9'
      - run: npm ci
