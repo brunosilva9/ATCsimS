@@ -14,7 +14,8 @@
     "data:firestore": "node tools/upload-firestore.js",
     "test": "npm run test --workspaces --if-present",
     "typecheck": "npm run typecheck --workspaces --if-present",
-    "build:packages": "npm run build -w @brunosilva9/atcsims-core && npm run build -w @brunosilva9/atcsims-navdata"
+    "build:packages": "npm run build -w @brunosilva9/atcsims-core && npm run build -w @brunosilva9/atcsims-navdata",
+    "release:packages": "node tools/release-packages.js"
   },
   "devDependencies": {
     "firebase-admin": "^13.0.0",

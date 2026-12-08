@@ -1,0 +1,70 @@
+# Publica @brunosilva9/atcsims-core y @brunosilva9/atcsims-navdata en GitHub Packages (N-11).
+#
+# Se dispara al empujar un tag packages-v<version>, que crea `npm run release:packages -- <version>`,
+# o a mano desde la pestana Actions. Antes de publicar corre las mismas comprobaciones que
+# deploy.yml: un motor que no pasa las pruebas daria horas distintas de las que calcula ATC, y una
+# version publicada no se puede reemplazar.
+#
+# Los paquetes quedan vinculados a este repositorio y heredan su visibilidad: mientras el
+# repositorio sea publico, los paquetes tambien lo son (decision de N-11).
+name: Publicar paquetes
+
+on:
+  push:
+    tags: ['packages-v*']
+  workflow_dispatch:
+
+# GITHUB_TOKEN basta para publicar paquetes vinculados a este repositorio: no hay tokens personales.
+permissions:
+  contents: read
+  packages: write
+
+# Una publicacion a la vez: dos tags seguidos no publican en paralelo.
+concurrency:
+  group: packages
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          # Escribe el .npmrc que lleva el scope a GitHub Packages con NODE_AUTH_TOKEN.
+          registry-url: https://npm.pkg.github.com
+          scope: '@brunosilva9'
+
+      - name: Instalar
+        run: npm ci
+
+      - name: Comprobar la base de navegacion
+        run: node tools/validate.js
+
+      - name: Tipos
+        run: npm run typecheck
+
+      - name: Pruebas
+        run: npm test
+
+      - name: Comprobar la version
+        # El tag va por variable de entorno y no interpolado en el comando.
+        run: node tools/check-package-versions.js "$TAG"
+        env:
+          TAG: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
+          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      # El orden importa: navdata depende de la version de core que se publica justo antes.
+      # prepack compila cada paquete antes de empaquetarlo.
+      - name: Publicar el motor
+        run: npm publish -w @brunosilva9/atcsims-core
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Publicar la base de navegacion
+        run: npm publish -w @brunosilva9/atcsims-navdata
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
