@@ -229,8 +229,8 @@ la SID hacia su punto de salida.
 ### N-03 · Corrección de datos detectados en Firestore
 
 **Contexto.** En la revisión de noviembre de 2026 se detectaron registros que afectan el cálculo
-o la integridad de la base. Los de TOY y EL449 salieron en la revisión del 8 de diciembre de 2026,
-hecha para el simulador radar (N-13).
+o la integridad de la base. Los de TOY, EL449, NEBEG7A y `tma` salieron en la revisión del 8 de
+diciembre de 2026, hecha para el simulador radar (N-13).
 
 | Registro | Problema | Efecto |
 |---|---|---|
@@ -242,8 +242,10 @@ hecha para el simulador radar (N-13).
 | Tipo C295 | Nombre «FL250»; corresponde a «Airbus C295» | Nombre erróneo en Navegación y en /admin |
 | Tipo B789 | Estela «J» (súper), reservada al A388; el B787-9 es «H» | Estela errónea en Navegación; hoy no entra en el cálculo |
 | DONTI5B, fix DONTI, y EROLO6E, fix TEGEB | Sin número de secuencia | Orden del tramo indefinido |
-| Fix TOY | Longitud −30,2763889, igual a su latitud; debe estar cerca de −71 | El VOR queda en el Atlántico: un directo hacia él da una distancia errónea, y en el mapa (N-05) aparecería fuera de Chile |
+| Fix TOY | Longitud −30,2763889, igual a su latitud, y elevación −71,47 ft: la longitud real (−71,4736) quedó en el campo de elevación | El VOR queda en el Atlántico: un directo hacia él da una distancia errónea, y en el mapa (N-05) aparecería fuera de Chile |
 | Fix EL449 | Sin tipo y con alcance «STAR», que no es un alcance válido | No cuenta como parte del TMA ni se clasifica como punto DME |
+| SID NEBEG7A | `configuration` nulo; sale de la 17L, que es SUR | No aparece en ninguna configuración |
+| Documento `tma/scel` | `aerodrome` dice «TMA SANTIAGO»; corresponde a «SCEL» | Un consumidor que busque el aeródromo del TMA por ese campo no lo encuentra |
 
 **Criterios de aceptación.** Todos los registros de la tabla corregidos y verificados en Navegación,
 y una nueva auditoría (skill `firestore-auditoria`) sin campos obligatorios vacíos en `fixes` ni en
@@ -354,6 +356,10 @@ de [PLAN_MAPA.md](PLAN_MAPA.md) §6 para no hacerlo dos veces.
 
 - Fuente de la posición de las antenas: la dependencia o el AIP (ENR 1.6).
 - Dónde se guarda la variación magnética y con qué época.
+- Nombres de los campos. El radar ya los lee con estos, que siguen PLAN_MAPA.md §6: `lat`, `lon` y
+  `elevationFt` en `radars` y `aerodromes`; `thresholdLat`, `thresholdLon` y
+  `thresholdElevationFt` en `runways`; `magneticVariationDeg` (positiva al este) en `tma` o en el
+  aeródromo. Si se eligen otros, se cambian también en el radar.
 
 ### N-14 · Tipos de la base en `core`
 
