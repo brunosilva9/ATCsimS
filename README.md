@@ -205,6 +205,15 @@ Para activarlo la primera vez: en **Settings › Pages**, poner *Source* en **Gi
 Los assets se construyen con rutas relativas, así que el sitio funciona igual bajo
 `/ATCsimS/` que en la raíz de un dominio, sin configurar nada.
 
+### Avisos de seguridad aceptados
+
+`npm audit` reporta la cadena de `@grpc/grpc-js` (alto), que trae `firebase` a través de
+`@firebase/firestore`: este lo fija en `~1.9.0` hasta `firebase` 13.4.0, la última versión, y la
+corrección está en 1.13.6. Se acepta porque gRPC no entra en el bundle del navegador (Firestore usa
+WebChannel) y los dos avisos son del lado servidor: certificados en `getAuthContext` y mensajes de
+error de los handlers. Se revisa cuando `firebase` suba la versión (N-17, cerrado el 8 de diciembre
+de 2026). Cualquier otro aviso se corrige: `npm audit` no debería reportar nada más.
+
 ## Paquetes en GitHub Packages
 
 El motor y la base de navegación se publican en GitHub Packages para reutilizarlos desde otros

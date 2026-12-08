@@ -23,8 +23,10 @@ if (!fs.existsSync(KEY_PATH)) {
   process.exit(1);
 }
 
-const admin = require('firebase-admin');
-admin.initializeApp({ credential: admin.credential.cert(require(KEY_PATH)) });
+// API modular: firebase-admin 14 ya no trae admin.credential ni admin.firestore() (N-17).
+const { initializeApp, cert } = require('firebase-admin/app');
+const { getFirestore } = require('firebase-admin/firestore');
+initializeApp({ credential: cert(require(KEY_PATH)) });
 
 const BACKLOG = path.resolve(__dirname, '..', 'docs', 'BACKLOG.md');
 const openItems = new Set(
@@ -36,7 +38,7 @@ const wanted = new Set(process.argv.slice(2).map((a) => a.toUpperCase()));
 const stamp = (ms) => new Date(ms).toISOString().slice(0, 16).replace('T', ' ') + ' UTC';
 
 async function main() {
-  const snap = await admin.firestore().collection('backlogComments').get();
+  const snap = await getFirestore().collection('backlogComments').get();
   const byItem = new Map();
   for (const d of snap.docs) {
     const c = d.data();

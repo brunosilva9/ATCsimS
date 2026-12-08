@@ -18,11 +18,11 @@
     "release:packages": "node tools/release-packages.js"
   },
   "devDependencies": {
-    "firebase-admin": "^13.0.0",
-    "tsup": "8.5.1",
+    "firebase-admin": "^14.6.0",
+    "tsup": "9.0.0",
     "typescript": "^5.7.2",
     "vite": "^6.4.3",
-    "vitest": "^3.2.4"
+    "vitest": "^4.1.12"
   },
   "engines": {
     "node": ">=24"

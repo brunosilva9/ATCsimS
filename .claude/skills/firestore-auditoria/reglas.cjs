@@ -10,7 +10,7 @@
 const fs = require('fs');
 const path = require('path');
 
-const { admin, ROOT } = require('./conexion.cjs');
+const { securityRules, ROOT } = require('./conexion.cjs');
 
 const normalize = (text) =>
   text
@@ -19,7 +19,7 @@ const normalize = (text) =>
     .filter((line) => line.trim() !== '');
 
 async function main() {
-  const ruleset = await admin.securityRules().getFirestoreRuleset();
+  const ruleset = await securityRules.getFirestoreRuleset();
   const live = normalize(ruleset.source[0].content);
   const repo = normalize(fs.readFileSync(path.join(ROOT, 'firestore.rules'), 'utf8'));
 

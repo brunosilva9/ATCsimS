@@ -19,8 +19,13 @@ if (!fs.existsSync(KEY_PATH)) {
   process.exit(1);
 }
 
-const admin = require(path.join(ROOT, 'node_modules', 'firebase-admin'));
-admin.initializeApp({ credential: admin.credential.cert(require(KEY_PATH)) });
+// Se resuelve desde la raíz del repo, donde está instalado. API modular: firebase-admin 14 ya no
+// trae admin.credential ni admin.firestore() (N-17).
+const rootRequire = require('module').createRequire(path.join(ROOT, 'package.json'));
+const { initializeApp, cert } = rootRequire('firebase-admin/app');
+const { getFirestore } = rootRequire('firebase-admin/firestore');
+const { getSecurityRules } = rootRequire('firebase-admin/security-rules');
+const app = initializeApp({ credential: cert(require(KEY_PATH)) });
 
 /** Colección de Firestore → archivo de data/ y clave del arreglo de registros. */
 const COLLECTIONS = {
@@ -55,4 +60,4 @@ function localRecords(collection) {
   return Array.isArray(json[entry[1]]) ? json[entry[1]] : [];
 }
 
-module.exports = { admin, db: admin.firestore(), ROOT, COLLECTIONS, localRecords };
+module.exports = { app, db: getFirestore(app), securityRules: getSecurityRules(app), ROOT, COLLECTIONS, localRecords };

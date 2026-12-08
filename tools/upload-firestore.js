@@ -47,9 +47,11 @@ if (!fs.existsSync(KEY_PATH)) {
   process.exit(1);
 }
 
-let admin;
+// API modular: firebase-admin 14 ya no trae admin.credential ni admin.firestore() (N-17).
+let initializeApp, cert, getFirestore;
 try {
-  admin = require('firebase-admin');
+  ({ initializeApp, cert } = require('firebase-admin/app'));
+  ({ getFirestore } = require('firebase-admin/firestore'));
 } catch {
   console.error(
     `Falta la dependencia firebase-admin. Instalala con:\n\n  npm install -D firebase-admin\n`
@@ -57,8 +59,8 @@ try {
   process.exit(1);
 }
 
-admin.initializeApp({ credential: admin.credential.cert(require(KEY_PATH)) });
-const db = admin.firestore();
+initializeApp({ credential: cert(require(KEY_PATH)) });
+const db = getFirestore();
 
 /**
  * Firestore no permite arrays de arrays (ej. `segments` en airways.json: UQ802/UQ803/UT200 son
