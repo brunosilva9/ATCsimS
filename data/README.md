@@ -128,9 +128,17 @@ tabla de jet declarando el supuesto.
 
 Desde que `/admin` permite escribir, ya no alcanza con "solo lectura pública" — hace falta saber
 quién tiene permiso de editar. Hay una colección más, `users`, doc ID = uid de Firebase Auth,
-`{ email, role: "admin" | "instructor" | "student" }`. `admin` edita la base desde `/admin`;
-`instructor` y `admin` leen y escriben el banco de ejercicios (colección `scenarios`);
-`student` (o no tener documento) deja el resto de la app (ver `README.md` § Acceso).
+`{ email, role: "admin" | "instructor" | "student" | "pseudopiloto" }`. `admin` edita la base
+desde `/admin`; `instructor` y `admin` leen y escriben el banco de ejercicios (colección
+`scenarios`); `student` (o no tener documento) deja el resto de la app (ver `README.md` § Acceso).
+`pseudopiloto` es del simulador radar: opera las aeronaves en una sesión multipuesto y en ATCsimS
+tiene lo mismo que `student`.
+
+El simulador radar ([RadarSimSquare](https://github.com/brunosilva9/RadarSimSquare)) usa este
+mismo proyecto y guarda sus propias colecciones, todas con prefijo `radar`: `radarScenarios`,
+`radarSafetyNetProfiles`, `radarSessions` (con `world`, `events`, `pings` y `snapshots`) y
+`radarRuns`. No son parte de la base de navegación ni se cargan con ella; sus reglas están en el
+mismo `firestore.rules`, y el radar las prueba contra el emulador cargando ese archivo.
 
 `admin` también lee y escribe los comentarios del backlog (colección `backlogComments`, vista
 `/backlog`): `{ itemId, text, authorUid, authorEmail, createdAt, updatedAt }`, con fechas en

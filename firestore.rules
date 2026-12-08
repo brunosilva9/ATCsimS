@@ -1,8 +1,12 @@
-// Reglas de seguridad de Firestore para ATCsimS.
+// Reglas de seguridad de Firestore para ATCsimS y el simulador radar (RadarSimSquare).
 //
 // Este archivo es la fuente: se copia ENTERO y se pega en Consola Firebase › Firestore Database ›
 // Reglas, reemplazando lo que haya (las reglas viven en la consola; el repo no las aplica solo).
 // Las escrituras de tools/upload-firestore.js usan la service account, que las ignora.
+//
+// El radar usa el mismo proyecto, así que sus colecciones (`radar*`) también están aquí: un
+// proyecto tiene un solo conjunto de reglas. Su prueba contra el emulador
+// (apps/radar/test/rules.emulator.test.ts de RadarSimSquare) carga este mismo archivo.
 //
 // Quién es quién (colección `users`, doc ID = uid): ver data/README.md § "Quién puede editar".
 // Lo que de verdad impide escribir sin rol es esto, no la app: /admin y /scenarios en la app solo
@@ -61,6 +65,79 @@ service cloud.firestore {
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['text', 'updatedAt'])
         && validText(request.resource.data);
       allow delete: if isAdmin() && resource.data.authorUid == request.auth.uid;
+    }
+
+    // Simulador radar (N-16). El pseudopiloto opera las aeronaves de una sesión multipuesto; en
+    // ATCsimS no tiene más permisos que un alumno.
+    function isPseudopilot() {
+      return request.auth != null &&
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'pseudopiloto';
+    }
+    function radarSession(sessionId) {
+      return get(/databases/$(database)/documents/radarSessions/$(sessionId)).data;
+    }
+    function isParticipant(sessionId) {
+      return request.auth != null && request.auth.uid in radarSession(sessionId).participants;
+    }
+    function isHost(sessionId) {
+      return request.auth != null && request.auth.uid == radarSession(sessionId).hostUid;
+    }
+
+    match /radarScenarios/{doc} { allow read, write: if isInstructor(); }
+    match /radarSafetyNetProfiles/{doc} { allow read, write: if isInstructor(); }
+
+    match /radarSessions/{sessionId} {
+      // Se entra con el enlace: quien conoce el id puede leer el documento, nadie puede listarlas.
+      allow get: if request.auth != null;
+      allow list: if isInstructor();
+      allow create: if isInstructor() && request.resource.data.hostUid == request.auth.uid;
+      // El anfitrión cambia el reloj y los participantes; los demás solo pueden sumarse ellos mismos.
+      allow update: if request.auth.uid == resource.data.hostUid
+        || (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['participants', 'updatedAt'])
+            && request.resource.data.participants.diff(resource.data.participants)
+                 .affectedKeys().hasOnly([request.auth.uid])
+            && request.resource.data.participants[request.auth.uid] in ['alumno', 'pseudopiloto']
+            && (request.resource.data.participants[request.auth.uid] == 'alumno' || isPseudopilot() || isInstructor()));
+      allow delete: if false;
+
+      match /world/{doc} {
+        allow read: if isParticipant(sessionId);
+        allow create: if isHost(sessionId);
+        allow update, delete: if false;
+      }
+      match /events/{eventId} {
+        allow read: if isParticipant(sessionId);
+        allow create: if isParticipant(sessionId)
+          && request.resource.data.authorUid == request.auth.uid
+          && request.resource.data.role == radarSession(sessionId).participants[request.auth.uid]
+          && request.resource.data.keys().hasOnly(['step', 'seq', 'kind', 'payload', 'authorUid', 'role', 'updatedAt']);
+        allow update, delete: if false;
+      }
+      // Cada puesto mide el desfase de su reloj escribiendo la hora del servidor en su documento.
+      match /pings/{uid} {
+        allow read: if request.auth != null && request.auth.uid == uid;
+        allow write: if request.auth != null && request.auth.uid == uid && isParticipant(sessionId)
+          && request.resource.data.at == request.time;
+      }
+      match /snapshots/{snapshotId} {
+        allow read: if isParticipant(sessionId);
+        allow create: if isHost(sessionId);
+        allow update, delete: if false;
+      }
+    }
+
+    // Registro de un ejercicio del radar terminado. Un registro no se corrige: se repite.
+    match /radarRuns/{runId} {
+      allow read: if isInstructor()
+        || (request.auth != null && request.auth.uid in resource.data.studentUids);
+      allow create: if request.auth != null
+        && request.resource.data.closedBy == request.auth.uid
+        && (request.auth.uid in request.resource.data.studentUids || isInstructor())
+        && request.resource.data.log is bytes
+        && request.resource.data.keys().hasOnly(['schema', 'mode', 'scenario', 'startTime', 'language',
+             'summary', 'replayMatches', 'engineVersion', 'finalStep', 'finalHash', 'closedBy',
+             'studentUids', 'log', 'logBytes', 'createdAt', 'updatedAt']);
+      allow update, delete: if false;
     }
 
     match /users/{uid} {

@@ -392,9 +392,9 @@ Los 36 operadores de Firestore tienen prefijo, nombre y país, pero no designado
 ### N-16 · Rol `pseudopiloto` y reglas de las colecciones del radar
 
 **Contexto.** El simulador radar guarda en el mismo proyecto de Firebase sus escenarios, sesiones
-multipuesto y resultados, y necesita un rol nuevo para quien opera las aeronaves. Las reglas viven
-solo en `firestore.rules` de este repositorio. El borrador está en el anexo B de
-[PLAN.md del radar](https://github.com/brunosilva9/RadarSimSquare/blob/main/docs/PLAN.md).
+multipuesto y resultados, y necesita un rol nuevo para quien opera las aeronaves. Un proyecto tiene
+un solo conjunto de reglas, así que las del radar viven en `firestore.rules` de este repositorio,
+junto a las de ATCsimS.
 
 **Alcance.**
 
@@ -409,10 +409,15 @@ solo en `firestore.rules` de este repositorio. El borrador está en el anexo B d
 - Nadie modifica ni borra un evento.
 - Ninguna regla existente de ATCsimS cambia de comportamiento.
 
-**Depende de.** RadarSimSquare N-08 (escenarios y resultados) y N-09 (sesiones y rol), donde el
-borrador se ajusta. El bloque de `radarSessions` y `radarRuns` ya está probado contra el emulador con
-las escrituras reales del radar (`apps/radar/test/rules.emulator.test.ts` de RadarSimSquare); la
-prueba de este repositorio puede partir de esos casos.
+**Avance.** Los puntos 1 y 2 están en `firestore.rules` y en `Role` (`apps/web/src/state/role.ts`):
+el archivo agrega el bloque del radar sin tocar ninguna regla existente. Las pruebas del punto 3
+están en RadarSimSquare (`apps/radar/test/rules.emulator.test.ts`, `npm run test:emulator`), que
+tiene el emulador: cargan este `firestore.rules` entero desde `main` y prueban las escrituras reales
+del radar, los tres criterios de aceptación y que la base de navegación, el banco y `users` siguen
+igual. Para probar un cambio antes de subirlo, `ATCSIMS_RULES=<ruta a firestore.rules>`. Falta pegar
+el archivo en la consola y asignar el rol `pseudopiloto` a quien corresponda (a mano, en `users`).
+
+**Depende de.** RadarSimSquare N-08 (escenarios y resultados) y N-09 (sesiones y rol).
 
 ### N-17 · Dependencias con avisos de seguridad
 
