@@ -283,6 +283,34 @@ está en [PLAN_MAPA.md](PLAN_MAPA.md).
 
 **Decisiones pendientes.** Las de la sección 10 del plan.
 
+### N-12 · Workflows de GitHub Actions sin Node 20
+
+**Contexto.** GitHub dejó obsoleto Node 20 en sus runners: las acciones que lo declaran se ejecutan
+forzadas en Node 24 y cada corrida lo advierte. En las corridas del 8 de diciembre de 2026
+avisaron `actions/checkout@v4`, `actions/setup-node@v4`, `actions/configure-pages@v5`,
+`actions/upload-artifact@v4` (la usa `actions/upload-pages-artifact@v3`) y `actions/deploy-pages@v4`.
+Además, los workflows instalan Node 20 (`node-version: 20` en `deploy.yml`,
+`publish-packages.yml` y el workflow de ejemplo del README), una versión sin soporte desde abril de
+2026, y los `package.json` de la raíz, core y navdata declaran `"node": ">=20"`. En local se usa
+Node 24.
+
+**Alcance.**
+
+1. Subir cada acción de `deploy.yml` y `publish-packages.yml` a la versión mayor que corre en
+   Node 24.
+2. Cambiar `node-version` en los dos workflows y en el ejemplo del README a la versión elegida.
+3. Ajustar `engines` de la raíz, core y navdata a esa versión mínima. En los paquetes publicados
+   el cambio sale en la siguiente versión (`npm run release:packages`).
+
+**Criterios de aceptación.**
+
+- Las corridas de Deploy y de Publicar paquetes terminan sin el aviso de Node 20.
+- El sitio se despliega y los paquetes se publican igual que antes.
+
+**Decisiones pendientes.**
+
+- Versión de Node para CI y `engines`: una LTS con soporte vigente; la de desarrollo local es 24.
+
 ---
 
 ## Maybe
