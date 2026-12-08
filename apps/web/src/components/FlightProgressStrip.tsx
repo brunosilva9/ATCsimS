@@ -21,8 +21,8 @@
  * instructor. Asi el alumno distingue de un vistazo el dato dado del dato trabajado.
  */
 
-import type { Flight, FlightLeg } from '@atcsims/core';
-import { CATEGORY_LABEL, formatHhmm } from '@atcsims/core';
+import type { Flight, FlightLeg } from '@brunosilva9/atcsims-core';
+import { CATEGORY_LABEL, formatHhmm } from '@brunosilva9/atcsims-core';
 
 import { Hhmm, LevelBadge } from './StripPrimitives.js';
 import styles from './FlightProgressStrip.module.css';

@@ -7,8 +7,8 @@
 
 import { describe, expect, it } from 'vitest';
 
-import { parseHhmm } from '@atcsims/core';
-import type { GeneratorRequest } from '@atcsims/core';
+import { parseHhmm } from '@brunosilva9/atcsims-core';
+import type { GeneratorRequest } from '@brunosilva9/atcsims-core';
 
 import type { FlightDraft, FlightSource, ScenarioDraft } from '../src/scenarios/build.js';
 import { draftOrigin, flightSource } from '../src/scenarios/origin.js';

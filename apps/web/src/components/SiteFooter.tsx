@@ -15,7 +15,7 @@
 import { useMemo } from 'react';
 import { Link } from 'react-router-dom';
 
-import { PROVISIONAL_SOURCE } from '@atcsims/core';
+import { PROVISIONAL_SOURCE } from '@brunosilva9/atcsims-core';
 
 import { useNavdataStore } from '../state/navdata.js';
 import styles from './SiteFooter.module.css';

@@ -22,8 +22,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 
-import { formatHhmm } from '@atcsims/core';
-import type { Flight, Scenario } from '@atcsims/core';
+import { formatHhmm } from '@brunosilva9/atcsims-core';
+import type { Flight, Scenario } from '@brunosilva9/atcsims-core';
 
 import { ExamStrip } from '../components/ExamStrip.js';
 import { FlightProgressStrip } from '../components/FlightProgressStrip.js';

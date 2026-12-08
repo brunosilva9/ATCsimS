@@ -9,8 +9,8 @@
  * directo de las planillas. Ahi la palabra "error" no significa lo mismo.
  */
 
-import { formatHhmm } from '@atcsims/core';
-import type { ExamReport, FieldCheck, LegCheck } from '@atcsims/core';
+import { formatHhmm } from '@brunosilva9/atcsims-core';
+import type { ExamReport, FieldCheck, LegCheck } from '@brunosilva9/atcsims-core';
 
 import styles from './ExamReportTable.module.css';
 

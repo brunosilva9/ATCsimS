@@ -22,9 +22,9 @@
  * dibuja un casillero inerte del mismo tamaño, en vez de reusar el input y ocultarlo con CSS.
  */
 
-import { formatHhmm } from '@atcsims/core';
-import type { ExamEntry, Flight } from '@atcsims/core';
-import { isGiven } from '@atcsims/core';
+import { formatHhmm } from '@brunosilva9/atcsims-core';
+import type { ExamEntry, Flight } from '@brunosilva9/atcsims-core';
+import { isGiven } from '@brunosilva9/atcsims-core';
 
 import { Hhmm, LevelBadge } from './StripPrimitives.js';
 import styles from './ExamStrip.module.css';

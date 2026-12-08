@@ -1,7 +1,7 @@
 /**
  * La base de navegacion, leida de Firestore una vez por sesion.
  *
- * Antes esto era `@atcsims/navdata` importando data/*.json en tiempo de build. Ahora Firestore es
+ * Antes esto era `@brunosilva9/atcsims-navdata` importando data/*.json en tiempo de build. Ahora Firestore es
  * la fuente viva (espejada originalmente desde esos mismos JSON con tools/upload-firestore.js,
  * pero editable desde /admin sin volver a compilar). La estrategia sigue siendo la misma que
  * antes: se trae TODO una vez (aca, en `loadAll`) y de ahi en mas el resto de la app lee arrays
@@ -25,14 +25,14 @@ import type {
   Procedure,
   Runway,
   SeparationMinimum,
-} from '@atcsims/core';
-import { EXCLUDED_AIRWAYS, EXCLUDED_FIXES, EXCLUDED_PROCEDURES } from '@atcsims/navdata';
-import type { SampleFlight } from '@atcsims/navdata';
+} from '@brunosilva9/atcsims-core';
+import { EXCLUDED_AIRWAYS, EXCLUDED_FIXES, EXCLUDED_PROCEDURES } from '@brunosilva9/atcsims-navdata';
+import type { SampleFlight } from '@brunosilva9/atcsims-navdata';
 
 import { db } from '../lib/firebase.js';
 import { omitEmptyOptionals, schemaFor } from '../routes/AdminSchema.js';
 
-// ------------------------------------------------------- formas sin tipo propio en @atcsims/core
+// ------------------------------------------------------- formas sin tipo propio en @brunosilva9/atcsims-core
 // Estos 7 archivos no los usa el motor de calculo, asi que nunca necesitaron un tipo en el
 // dominio — pero el panel de administracion si necesita saber su forma para poder editarlos.
 

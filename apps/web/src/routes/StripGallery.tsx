@@ -6,7 +6,7 @@
  * fabricadas a mano: sirven para mirar el componente, no son un ejercicio.
  */
 
-import type { Flight, FlightLeg } from '@atcsims/core';
+import type { Flight, FlightLeg } from '@brunosilva9/atcsims-core';
 
 import { FlightProgressStrip } from '../components/FlightProgressStrip.js';
 import type { StripLevel } from '../components/FlightProgressStrip.js';

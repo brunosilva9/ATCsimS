@@ -6,7 +6,7 @@ import { createElement } from 'react';
 import { renderToString } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 
-import { findProcedure, holdings, performance } from '@atcsims/navdata';
+import { findProcedure, holdings, performance } from '@brunosilva9/atcsims-navdata';
 
 import { ExamSession } from '../src/routes/ExamSession.js';
 import type { BuildContext } from '../src/scenarios/build.js';

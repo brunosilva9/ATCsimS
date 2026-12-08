@@ -14,8 +14,8 @@ import {
   detectConflicts,
   formatHhmm,
   gradeExam,
-} from '@atcsims/core';
-import type { Conflict } from '@atcsims/core';
+} from '@brunosilva9/atcsims-core';
+import type { Conflict } from '@brunosilva9/atcsims-core';
 
 import { ConflictList } from '../components/ConflictList.js';
 import { ExamReportTable } from '../components/ExamReportTable.js';

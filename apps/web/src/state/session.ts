@@ -9,8 +9,8 @@
 
 import { create } from 'zustand';
 
-import { applyInstructions, detectConflicts } from '@atcsims/core';
-import type { ConflictReport, Instruction, Scenario } from '@atcsims/core';
+import { applyInstructions, detectConflicts } from '@brunosilva9/atcsims-core';
+import type { ConflictReport, Instruction, Scenario } from '@brunosilva9/atcsims-core';
 
 import { useNavdataStore } from './navdata.js';
 

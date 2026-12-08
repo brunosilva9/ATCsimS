@@ -10,8 +10,8 @@
 import { type FormEvent, useState } from 'react';
 import { deleteDoc, doc, setDoc } from 'firebase/firestore';
 
-import { checkIntegrity, newIssues } from '@atcsims/core';
-import type { IntegrityIssue } from '@atcsims/core';
+import { checkIntegrity, newIssues } from '@brunosilva9/atcsims-core';
+import type { IntegrityIssue } from '@brunosilva9/atcsims-core';
 
 import { db } from '../lib/firebase.js';
 import { useNavdataStore } from '../state/navdata.js';

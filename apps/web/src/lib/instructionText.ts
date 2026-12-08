@@ -5,7 +5,7 @@
  * prueba y las dos vistas de correccion— y en los cuatro tiene que decir exactamente lo mismo.
  */
 
-import type { Instruction, InstructionKind } from '@atcsims/core';
+import type { Instruction, InstructionKind } from '@brunosilva9/atcsims-core';
 
 export const INSTRUCTION_LABEL: Record<InstructionKind, string> = {
   LEVEL_CHANGE: 'Nivel',

@@ -7,9 +7,9 @@ import { createElement } from 'react';
 import { renderToString } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 
-import { parseHhmm } from '@atcsims/core';
-import type { AircraftType } from '@atcsims/core';
-import { findProcedure, holdings, performance } from '@atcsims/navdata';
+import { parseHhmm } from '@brunosilva9/atcsims-core';
+import type { AircraftType } from '@brunosilva9/atcsims-core';
+import { findProcedure, holdings, performance } from '@brunosilva9/atcsims-navdata';
 
 import { FlightProgressStrip } from '../src/components/FlightProgressStrip.js';
 import { buildScenario } from '../src/scenarios/build.js';

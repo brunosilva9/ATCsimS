@@ -13,7 +13,7 @@
 
 import { compressToEncodedURIComponent, decompressFromEncodedURIComponent } from 'lz-string';
 
-import type { ExamAnswers, Instruction, Scenario } from '@atcsims/core';
+import type { ExamAnswers, Instruction, Scenario } from '@brunosilva9/atcsims-core';
 
 /** Version del formato. Si cambia la forma del escenario, esto sube y se puede migrar. */
 export const PAYLOAD_VERSION = 1;

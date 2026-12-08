@@ -11,7 +11,7 @@
  * diferencia entre un par que hay que separar y uno que ya lo esta.
  */
 
-import { parseHhmm } from '@atcsims/core';
+import { parseHhmm } from '@brunosilva9/atcsims-core';
 
 import { buildScenario } from './build.js';
 import type { BuildContext, BuiltScenario, ScenarioDraft } from './build.js';

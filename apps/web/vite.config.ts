@@ -16,8 +16,8 @@ export default defineConfig({
     // Los workspaces exportan TypeScript sin compilar. El alias evita que Vite los
     // trate como dependencias ya construidas y los deja pasar por esbuild.
     alias: {
-      '@atcsims/core': resolve('../../packages/core/src/index.ts'),
-      '@atcsims/navdata': resolve('../../packages/navdata/src/index.ts'),
+      '@brunosilva9/atcsims-core': resolve('../../packages/core/src/index.ts'),
+      '@brunosilva9/atcsims-navdata': resolve('../../packages/navdata/src/index.ts'),
     },
   },
   server: { fs: { allow: [resolve('../..')] } },

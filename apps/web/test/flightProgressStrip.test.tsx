@@ -11,8 +11,8 @@ import { createElement } from 'react';
 import { renderToString } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 
-import { formatHhmm } from '@atcsims/core';
-import { findProcedure, holdings, performance } from '@atcsims/navdata';
+import { formatHhmm } from '@brunosilva9/atcsims-core';
+import { findProcedure, holdings, performance } from '@brunosilva9/atcsims-navdata';
 
 import { FlightProgressStrip } from '../src/components/FlightProgressStrip.js';
 import { buildSampleScenario } from '../src/scenarios/sample.js';

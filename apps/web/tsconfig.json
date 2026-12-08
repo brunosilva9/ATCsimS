@@ -11,10 +11,10 @@
       "vite/client"
     ],
     "paths": {
-      "@atcsims/core": [
+      "@brunosilva9/atcsims-core": [
         "../../packages/core/src/index.ts"
       ],
-      "@atcsims/navdata": [
+      "@brunosilva9/atcsims-navdata": [
         "../../packages/navdata/src/index.ts"
       ]
     }

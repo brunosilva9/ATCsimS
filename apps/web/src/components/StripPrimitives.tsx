@@ -5,7 +5,7 @@
  * un solo lugar que decide como se escribe una hora o un nivel en cualquier strip.
  */
 
-import { formatHhmm, splitHhmm } from '@atcsims/core';
+import { formatHhmm, splitHhmm } from '@brunosilva9/atcsims-core';
 
 import styles from './StripPrimitives.module.css';
 

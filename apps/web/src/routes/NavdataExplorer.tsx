@@ -7,7 +7,7 @@
 
 import { useMemo, useState } from 'react';
 
-import { EXCLUSIONS } from '@atcsims/navdata';
+import { EXCLUSIONS } from '@brunosilva9/atcsims-navdata';
 
 import { useNavdataStore } from '../state/navdata.js';
 import shared from './shared.module.css';

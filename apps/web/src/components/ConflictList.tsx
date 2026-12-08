@@ -6,8 +6,8 @@
  * alumno tiene que verlo.
  */
 
-import { formatHhmm } from '@atcsims/core';
-import type { ConflictReport, Scenario } from '@atcsims/core';
+import { formatHhmm } from '@brunosilva9/atcsims-core';
+import type { ConflictReport, Scenario } from '@brunosilva9/atcsims-core';
 
 import styles from './ConflictList.module.css';
 

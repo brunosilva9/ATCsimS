@@ -11,8 +11,8 @@
 
 import { useMemo, useState } from 'react';
 
-import { answersToFlights, formatHhmm } from '@atcsims/core';
-import type { ExamAnswers, ExamEntry, Instruction, Scenario } from '@atcsims/core';
+import { answersToFlights, formatHhmm } from '@brunosilva9/atcsims-core';
+import type { ExamAnswers, ExamEntry, Instruction, Scenario } from '@brunosilva9/atcsims-core';
 
 import { ExamStrip } from '../components/ExamStrip.js';
 import { InstructionPanel } from '../components/InstructionPanel.js';

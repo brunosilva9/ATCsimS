@@ -10,8 +10,8 @@
 
 import { useEffect, useState } from 'react';
 
-import { formatHhmm } from '@atcsims/core';
-import type { Instruction, Scenario } from '@atcsims/core';
+import { formatHhmm } from '@brunosilva9/atcsims-core';
+import type { Instruction, Scenario } from '@brunosilva9/atcsims-core';
 
 import { ConflictList } from '../components/ConflictList.js';
 import { FlightProgressStrip } from '../components/FlightProgressStrip.js';

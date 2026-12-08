@@ -7,7 +7,7 @@
  * ejercicios guardados se recalculan solos en vez de quedarse con los numeros viejos.
  */
 
-import { aircraftSpeedCap, computeFlightPlan, profileFor, toFeet } from '@atcsims/core';
+import { aircraftSpeedCap, computeFlightPlan, profileFor, toFeet } from '@brunosilva9/atcsims-core';
 import type {
   AircraftType,
   CategoryPerformanceLevel,
@@ -21,12 +21,12 @@ import type {
   Scenario,
   UtcMinutes,
   Weather,
-} from '@atcsims/core';
+} from '@brunosilva9/atcsims-core';
 
 /**
  * Lo que build.ts necesita de la base de navegacion, pasado por quien llama en vez de importado
  * directo — para que este modulo siga siendo un util puro y testeable, sin acoplarse a de donde
- * sale la base (hoy Firestore via state/navdata.ts, antes @atcsims/navdata).
+ * sale la base (hoy Firestore via state/navdata.ts, antes @brunosilva9/atcsims-navdata).
  */
 export interface BuildContext {
   readonly findProcedure: (ident: string) => Procedure | undefined;

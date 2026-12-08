@@ -7,15 +7,15 @@
 
 import { describe, expect, it } from 'vitest';
 
-import { formatHhmm, gradeExam, parseHhmm } from '@atcsims/core';
-import { findProcedure, holdings, performance, ssrCodes } from '@atcsims/navdata';
+import { formatHhmm, gradeExam, parseHhmm } from '@brunosilva9/atcsims-core';
+import { findProcedure, holdings, performance, ssrCodes } from '@brunosilva9/atcsims-navdata';
 
 import { decodePayload, encodePayload, parsePayload } from '../src/lib/share.js';
 import { buildScenario } from '../src/scenarios/build.js';
 import type { BuildContext, ScenarioDraft } from '../src/scenarios/build.js';
 import { SAMPLE_DRAFT, buildSampleScenario } from '../src/scenarios/sample.js';
 
-/** Los tests siguen usando @atcsims/navdata (los JSON estaticos), no Firestore: sin red. */
+/** Los tests siguen usando @brunosilva9/atcsims-navdata (los JSON estaticos), no Firestore: sin red. */
 const ctx: BuildContext = { findProcedure, holdings, performance };
 
 describe('de receta a ejercicio', () => {

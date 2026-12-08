@@ -5,7 +5,7 @@
  * pasar por aca, porque ningun chequeo existente les aplica.
  */
 
-import type { IntegrityDataset } from '@atcsims/core';
+import type { IntegrityDataset } from '@brunosilva9/atcsims-core';
 
 import type { NavdataState } from '../state/navdata.js';
 import { computeDocId, schemaFor } from './AdminSchema.js';

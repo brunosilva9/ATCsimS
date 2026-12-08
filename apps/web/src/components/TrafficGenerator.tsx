@@ -13,8 +13,8 @@
 
 import { useMemo, useState } from 'react';
 
-import { formatHhmm, generateTraffic, parseHhmm } from '@atcsims/core';
-import type { ConflictKind, GeneratorRequest, GeneratorResult } from '@atcsims/core';
+import { formatHhmm, generateTraffic, parseHhmm } from '@brunosilva9/atcsims-core';
+import type { ConflictKind, GeneratorRequest, GeneratorResult } from '@brunosilva9/atcsims-core';
 
 import type { FlightDraft } from '../scenarios/build.js';
 import { useNavdataStore } from '../state/navdata.js';

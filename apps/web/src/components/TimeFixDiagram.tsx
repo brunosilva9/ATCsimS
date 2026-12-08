@@ -11,8 +11,8 @@
 
 import { useMemo } from 'react';
 
-import type { Flight, UtcMinutes } from '@atcsims/core';
-import { formatHhmm, normalize } from '@atcsims/core';
+import type { Flight, UtcMinutes } from '@brunosilva9/atcsims-core';
+import { formatHhmm, normalize } from '@brunosilva9/atcsims-core';
 
 import styles from './TimeFixDiagram.module.css';
 

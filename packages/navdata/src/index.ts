@@ -15,7 +15,7 @@ import type {
   Procedure,
   Runway,
   SeparationMinimum,
-} from '@atcsims/core';
+} from '@brunosilva9/atcsims-core';
 
 import fixesDoc from '../../../data/fixes.json' with { type: 'json' };
 import proceduresDoc from '../../../data/procedures.json' with { type: 'json' };

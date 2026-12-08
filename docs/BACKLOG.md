@@ -198,7 +198,7 @@ quede como si hubiera nacido directamente de las colecciones.
    encabezado de Navegación ("Lo que se importó de las planillas"), el pie del sitio y la
    etiqueta "GS de planilla" de la strip.
 4. **Pruebas.** Las pruebas del motor validan contra los tiempos de las planillas y el paquete
-   `@atcsims/navdata` importa los JSON derivados de ellas. Sustituirlos por fixtures propios del
+   `@brunosilva9/atcsims-navdata` importa los JSON derivados de ellas. Sustituirlos por fixtures propios del
    repositorio, con valores esperados revisados.
 5. **Documentación.** Actualizar `README.md`, `data/README.md`, `docs/MODELO_DATOS.md` y
    `docs/REQUISITOS.md` (incluido RF-4.4, importar los ejercicios desde `01modelo FPV.xlsx`), y el

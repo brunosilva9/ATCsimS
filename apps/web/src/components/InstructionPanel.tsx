@@ -8,8 +8,8 @@
 
 import { useMemo, useState } from 'react';
 
-import { formatHhmm, parseHhmm } from '@atcsims/core';
-import type { Instruction, InstructionKind, Scenario } from '@atcsims/core';
+import { formatHhmm, parseHhmm } from '@brunosilva9/atcsims-core';
+import type { Instruction, InstructionKind, Scenario } from '@brunosilva9/atcsims-core';
 
 import styles from './InstructionPanel.module.css';
 

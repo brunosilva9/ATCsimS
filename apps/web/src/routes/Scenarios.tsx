@@ -11,7 +11,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 
-import { formatHhmm } from '@atcsims/core';
+import { formatHhmm } from '@brunosilva9/atcsims-core';
 
 import { OriginTag } from '../components/OriginTag.js';
 import { downloadPayload, encodePayload, parsePayload } from '../lib/share.js';

@@ -18,8 +18,8 @@ import {
   parseHhmm,
   speedRangeOf,
   transitionLevelFor,
-} from '@atcsims/core';
-import type { GeneratorRequest } from '@atcsims/core';
+} from '@brunosilva9/atcsims-core';
+import type { GeneratorRequest } from '@brunosilva9/atcsims-core';
 
 import { ConflictList } from '../components/ConflictList.js';
 import { FlightProgressStrip } from '../components/FlightProgressStrip.js';
