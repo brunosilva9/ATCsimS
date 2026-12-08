@@ -412,6 +412,46 @@ solo en `firestore.rules` de este repositorio. El borrador está en el anexo B d
 **Depende de.** RadarSimSquare N-08 (escenarios y resultados) y N-09 (sesiones y rol), donde el
 borrador se ajusta.
 
+### N-17 · Dependencias con avisos de seguridad
+
+**Contexto.** El 8 de diciembre de 2026, `npm audit` reporta 22 avisos: 3 críticos, 7 altos, 11
+moderados y 1 bajo. La mayoría se corrige dentro de las versiones mayores actuales, actualizando
+el lockfile:
+
+| Paquete | Versión instalada | Aviso | Dónde se usa |
+|---|---|---|---|
+| `vite` | 6.4.3 | `launch-editor` del servidor de desarrollo, en Windows; se corrige en 6.4.6 | Desarrollo |
+| `react-router` | 7.18.3 | XSS en `meta` y contaminación de prototipos; se corrige en 7.18.5 | App publicada |
+| `websocket-driver` | 0.7.5 | Denegación de servicio; lo trae `firebase` a través de `@firebase/database` | Dependencia de `firebase`; la app no importa `@firebase/database` |
+| `source-map-js`, `esbuild` | 1.2.1, de `tsup` | Denegación de servicio; lectura de archivos del servidor de desarrollo en Windows | Compilación de los paquetes |
+| `fast-xml-parser` | De `firebase-admin` | Denegación de servicio por consumo de CPU | `tools/` |
+
+Hay dos casos que requieren subir de versión mayor y uno que hoy no tiene arreglo:
+
+- **vitest 3.2.7** (crítico, por `tinypool` y `@vitest/mocker`): se corrige en 4.1.12. Solo corre
+  las pruebas y no llega al sitio.
+- **firebase-admin** (moderado, por `uuid` y `@google-cloud/*`): se corrige en 14.5.1. Solo lo usan
+  los scripts de `tools/`.
+- **`@grpc/grpc-js`** (alto): `@firebase/firestore` lo fija en `~1.9.0` hasta `firebase` 13.4.0,
+  la última versión. No entra en el bundle del navegador y los avisos son del lado servidor.
+
+**Alcance.**
+
+1. Ejecutar `npm audit fix` sin `--force` y verificar `typecheck`, `test` y `build`.
+2. Subir vitest a 4.1.12 o posterior. Es compatible con Vite 6 y con Node 24.
+3. Subir firebase-admin a 14 y comprobar, solo en lectura, que los scripts de `tools/` que lo usan
+   siguen conectando con Firestore.
+4. Dejar registrado en este ítem, al cerrarlo, que el aviso de `@grpc/grpc-js` se acepta y por qué.
+
+**Criterios de aceptación.**
+
+- `npm audit` solo reporta la cadena de `@grpc/grpc-js` que trae `firebase`.
+- Pasan `typecheck`, `test` y `build`, y el sitio se despliega igual que antes.
+
+**Decisiones pendientes.**
+
+- vitest 4 o 5. La 5 exige Node 22.12 o posterior, lo que conviene decidir junto con N-12.
+
 ---
 
 ## Maybe
