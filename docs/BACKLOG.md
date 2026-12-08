@@ -452,6 +452,43 @@ Hay dos casos que requieren subir de versión mayor y uno que hoy no tiene arreg
 
 - vitest 4 o 5. La 5 exige Node 22.12 o posterior, lo que conviene decidir junto con N-12.
 
+### N-18 · Ejercicio compartido y receta del banco en `core`
+
+**Contexto.** El simulador radar
+([RadarSimSquare](https://github.com/brunosilva9/RadarSimSquare)) tiene que abrir los ejercicios de
+ATCsimS: el enlace o el archivo que el instructor reparte, y la receta del banco `scenarios` cuando
+quien lo abre es instructor. Ninguno de los dos está en `@brunosilva9/atcsims-core` 0.1.0:
+
+- el formato del enlace y del archivo (`Payload`, `PAYLOAD_VERSION`, `encodePayload`,
+  `decodePayload`, `parsePayload`) vive en `apps/web/src/lib/share.ts`;
+- la receta (`ScenarioDraft`, `FlightDraft`, `FlightSource`, `BuildContext`, `buildScenario` y sus
+  resultados `BuiltScenario`, `RejectedFlight` y `FlightAssumption`) vive en
+  `apps/web/src/scenarios/build.ts`.
+
+El radar no copia código de ATCsimS: una copia del formato se desincroniza el día que cambie
+`PAYLOAD_VERSION`. `ExerciseMode` está definido dos veces, en `share.ts` y en `build.ts`.
+
+**Alcance.**
+
+1. Mover a `core` el formato del ejercicio compartido (`Payload`, `PAYLOAD_VERSION`,
+   `DecodeResult`, `encodePayload`, `decodePayload` y `parsePayload`), con `lz-string` como
+   dependencia de `core`. `exerciseLink` y `downloadPayload` quedan en la app, porque usan
+   `window` y el DOM.
+2. Mover a `core` la receta (`ScenarioDraft`, `FlightDraft`, `FlightSource`, `BuildContext`,
+   `buildFlight`, `buildScenario`, `BuiltScenario`, `RejectedFlight` y `FlightAssumption`).
+3. Dejar un solo `ExerciseMode`.
+4. `apps/web` los importa desde `core`, sin cambiar su comportamiento ni el formato de los enlaces
+   ya repartidos.
+5. Publicar una versión nueva de `core`.
+
+**Criterios de aceptación.**
+
+- Un enlace y un archivo generados antes del cambio se abren igual después.
+- Las pruebas de `share` y de `build` pasan sin cambiar sus expectativas.
+- `apps/web` y el radar decodifican el mismo enlace con la misma función de `core`.
+
+**Depende de.** Nada. Lo necesita RadarSimSquare N-12 (ejercicios de ATCsimS en el radar).
+
 ---
 
 ## Maybe
