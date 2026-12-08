@@ -13,13 +13,15 @@
     "data:sqlite": "node tools/build-sqlite.js",
     "data:firestore": "node tools/upload-firestore.js",
     "test": "npm run test --workspaces --if-present",
-    "typecheck": "npm run typecheck --workspaces --if-present"
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "build:packages": "npm run build -w @brunosilva9/atcsims-core && npm run build -w @brunosilva9/atcsims-navdata"
   },
   "devDependencies": {
+    "firebase-admin": "^13.0.0",
+    "tsup": "8.5.1",
     "typescript": "^5.7.2",
-    "vitest": "^3.2.4",
     "vite": "^6.4.3",
-    "firebase-admin": "^13.0.0"
+    "vitest": "^3.2.4"
   },
   "engines": {
     "node": ">=20"

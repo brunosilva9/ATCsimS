@@ -13,8 +13,9 @@ export default defineConfig({
   base: './',
   plugins: [react()],
   resolve: {
-    // Los workspaces exportan TypeScript sin compilar. El alias evita que Vite los
-    // trate como dependencias ya construidas y los deja pasar por esbuild.
+    // Los paquetes publicados exportan dist/ (N-11), que en el monorepo no se compila. El alias
+    // lleva la app y sus pruebas a src, que Vite pasa por esbuild: cualquier cambio en el motor
+    // se ve al instante, sin compilar los paquetes. tsconfig.json hace lo mismo con `paths`.
     alias: {
       '@brunosilva9/atcsims-core': resolve('../../packages/core/src/index.ts'),
       '@brunosilva9/atcsims-navdata': resolve('../../packages/navdata/src/index.ts'),

@@ -1,4 +1,9 @@
 {
   "extends": "../../tsconfig.base.json",
-  "include": ["src"]
+  "compilerOptions": {
+    "paths": {
+      "@brunosilva9/atcsims-core": ["../core/src/index.ts"]
+    }
+  },
+  "include": ["src", "tsup.config.ts"]
 }
