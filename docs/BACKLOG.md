@@ -205,7 +205,8 @@ la SID hacia su punto de salida.
 
 1. Nueva colección de reglas de enrutamiento, editable desde `/admin`: clave por aeródromo o por
    prefijo OACI (gana la más específica), con las entradas (fix o STAR) y salidas (fix o SID)
-   admitidas en orden de preferencia.
+   admitidas en orden de preferencia. Se llama `routingRules`: su regla ya está en
+   `firestore.rules` (N-16).
 2. Migrar a esa colección las tablas `AIRWAY_REGION` e `ICAO_PREFIX_REGION` de
    `originRegions.ts`.
 3. Editor de ejercicios: al agregar un vuelo, proponer el procedimiento preferido según la regla y
@@ -410,7 +411,11 @@ junto a las de ATCsimS.
 - Ninguna regla existente de ATCsimS cambia de comportamiento.
 
 **Avance.** Los puntos 1 y 2 están en `firestore.rules` y en `Role` (`apps/web/src/state/role.ts`):
-el archivo agrega el bloque del radar sin tocar ninguna regla existente. Las pruebas del punto 3
+el archivo agrega el bloque del radar sin tocar ninguna regla existente. Para publicar una sola
+vez, también adelanta las reglas de lo planificado: `airspaces` (N-05, M-12), `minimumAltitudes`
+(M-12) y `routingRules` (N-02) como el resto de la base; `radarPhraseology` (D-08 del radar),
+editable solo por admin; y `radarSafetyNetProfiles` legible por cualquier cuenta, porque el puesto
+del alumno calcula las alertas con su perfil. Las pruebas del punto 3
 están en RadarSimSquare (`apps/radar/test/rules.emulator.test.ts`, `npm run test:emulator`), que
 tiene el emulador: cargan este `firestore.rules` entero desde `main` y prueban las escrituras reales
 del radar, los tres criterios de aceptación y que la base de navegación, el banco y `users` siguen
@@ -551,4 +556,4 @@ promueve cuando el radar promueva su M-02.
 El traspaso entre sectores y las alertas de área (APW) y de altitud mínima (MSAW) del simulador
 radar necesitan polígonos de sectores y de áreas restringidas, peligrosas y prohibidas, y las
 altitudes mínimas de vigilancia por área. Amplía la colección `airspaces` que planifica N-05 y
-agrega `minimumAltitudes`. Se promueve cuando el radar promueva su M-01, M-04 o M-05.
+agrega `minimumAltitudes`; las dos ya tienen regla en `firestore.rules` (N-16). Se promueve cuando el radar promueva su M-01, M-04 o M-05.

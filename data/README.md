@@ -137,8 +137,13 @@ tiene lo mismo que `student`.
 El simulador radar ([RadarSimSquare](https://github.com/brunosilva9/RadarSimSquare)) usa este
 mismo proyecto y guarda sus propias colecciones, todas con prefijo `radar`: `radarScenarios`,
 `radarSafetyNetProfiles`, `radarSessions` (con `world`, `events`, `pings` y `snapshots`) y
-`radarRuns`. No son parte de la base de navegación ni se cargan con ella; sus reglas están en el
-mismo `firestore.rules`, y el radar las prueba contra el emulador cargando ese archivo.
+`radarRuns`, más `radarPhraseology` si algún día la fraseología sale del código. No son parte de la
+base de navegación ni se cargan con ella; sus reglas están en el mismo `firestore.rules`, y el
+radar las prueba contra el emulador cargando ese archivo.
+
+`firestore.rules` también trae la regla de tres colecciones de la base que todavía no existen,
+para no tener que publicar reglas cuando se creen: `airspaces` (N-05), `minimumAltitudes` (M-12) y
+`routingRules` (N-02). Al crearlas se sigue igual la skill `nueva-coleccion`.
 
 `admin` también lee y escribe los comentarios del backlog (colección `backlogComments`, vista
 `/backlog`): `{ itemId, text, authorUid, authorEmail, createdAt, updatedAt }`, con fechas en
