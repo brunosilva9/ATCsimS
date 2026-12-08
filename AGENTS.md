@@ -12,8 +12,8 @@ Firebase (Auth y Firestore) y sin servidor propio.
 
 | Ruta | Contenido |
 |---|---|
-| `packages/core` | Motor de cálculo puro: horas de paso, perfil vertical, instrucciones, conflictos, generador de tráfico, examen. Sin dependencias de interfaz ni de Firebase. |
-| `packages/navdata` | Base de navegación estática (`data/*.json`). Solo la usan las pruebas y las herramientas. |
+| `packages/core` | Motor de cálculo puro: horas de paso, perfil vertical, instrucciones, conflictos, generador de tráfico, examen. Sin dependencias de interfaz ni de Firebase. Se publica como `@brunosilva9/atcsims-core`. |
+| `packages/navdata` | Base de navegación estática (`data/*.json`). En este repositorio solo la usan las pruebas y las herramientas; se publica como `@brunosilva9/atcsims-navdata`. |
 | `apps/web` | Aplicación React + Vite. Lee la base desde Firestore (`src/state/navdata.ts`). |
 | `data/` | Base de navegación en JSON y su documentación (`data/README.md`). |
 | `tools/` | Scripts de Node: importación, validación y subida a Firestore. |
@@ -46,7 +46,12 @@ npm run typecheck              # TypeScript estricto en los tres paquetes
 npm test                       # pruebas de core y web
 npm run build -w @atcsims/web
 node tools/validate.js         # integridad de data/*.json
+npm run build:packages         # dist/ de core y navdata; solo para revisar lo que se publica
 ```
+
+Los paquetes publicados (README › Paquetes en GitHub Packages) no se compilan para desarrollar:
+la app los resuelve a `src`. Una versión nueva se prepara con `npm run release:packages --
+<versión>`, que hace commit y tag; empujar el tag publica, así que es un paso del usuario.
 
 Antes de dar una tarea por terminada deben pasar `typecheck`, `test` y `build`: son los mismos
 pasos que ejecuta el workflow de CI (`.github/workflows/deploy.yml`).

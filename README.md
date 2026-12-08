@@ -145,8 +145,9 @@ basedatos/     Las 16 planillas de ATC. Fuera del repo salvo el inventario y la 
 tools/         Importador sin dependencias de .xlsx -> data/*.json, y el validador
 data/          La base de navegación en JSON. Generada, no editable a mano
 packages/core  El dominio: tipos, motor de horas de paso, perfil vertical, instrucciones,
-               conflictos. Sin dependencias y sin saber que existe React
-packages/navdata  Carga y sanea data/*.json
+               conflictos. Sin dependencias y sin saber que existe React. Se publica como
+               @brunosilva9/atcsims-core (ver Paquetes en GitHub Packages)
+packages/navdata  Carga y sanea data/*.json. Se publica como @brunosilva9/atcsims-navdata
 apps/web       Vite + React + TypeScript. Lo único que se despliega. Lee la base de un espejo
                en Firestore (apps/web/src/state/navdata.ts), no de data/*.json directamente
 docs/          Modelo de datos y requisitos, escritos para discutirlos con ATC
@@ -203,6 +204,83 @@ Para activarlo la primera vez: en **Settings › Pages**, poner *Source* en **Gi
 
 Los assets se construyen con rutas relativas, así que el sitio funciona igual bajo
 `/ATCsimS/` que en la raíz de un dominio, sin configurar nada.
+
+## Paquetes en GitHub Packages
+
+El motor y la base de navegación se publican en GitHub Packages para reutilizarlos desde otros
+repositorios, como un simulador de radar:
+
+| Paquete | Contenido |
+|---|---|
+| `@brunosilva9/atcsims-core` | `packages/core`: tipos, motor de horas de paso, perfil vertical, conflictos, instrucciones, generador y examen. |
+| `@brunosilva9/atcsims-navdata` | `packages/navdata`: la base de `data/*.json`, tipada y saneada, incluida dentro del paquete. Depende de la misma versión de core. |
+
+Se publican como JavaScript ESM con sus declaraciones de TypeScript. **Visibilidad:** cada paquete
+queda vinculado a este repositorio y hereda su visibilidad, así que mientras el repositorio sea
+público, los paquetes también lo son. Aun así, instalar desde GitHub Packages pide un token.
+
+En este repositorio no hace falta compilarlos: la app y sus pruebas los resuelven a `src` con los
+alias de Vite y los `paths` de TypeScript. `npm run build:packages` genera `dist/` solo para
+revisar lo que se publicaría.
+
+### Publicar una versión
+
+Los dos paquetes van siempre con la misma versión:
+
+```bash
+npm run release:packages -- 0.2.0     # versión, lockfile, commit y tag packages-v0.2.0
+git push origin main packages-v0.2.0
+```
+
+El tag dispara [`.github/workflows/publish-packages.yml`](.github/workflows/publish-packages.yml),
+que valida la base, comprueba tipos, corre las pruebas y publica primero core y después navdata. Si
+la versión ya está publicada, falla sin publicar nada: una versión publicada no se reemplaza, hay
+que subir a otra. Con `--dry-run`, el script muestra los cambios sin hacerlos. El workflow también
+se puede lanzar a mano desde la pestaña Actions, y publica la versión que tenga la rama.
+
+### Instalar desde otro repositorio
+
+1. En la raíz del otro repositorio, un `.npmrc`:
+
+   ```ini
+   @brunosilva9:registry=https://npm.pkg.github.com
+   //npm.pkg.github.com/:_authToken=${NODE_AUTH_TOKEN}
+   ```
+
+   Ese archivo se puede commitear: no lleva el token, solo el nombre de la variable de entorno.
+   **El token real nunca va en un archivo del repositorio**, ni en ese `.npmrc` ni en otro.
+
+2. **En local**, crear un token personal *classic* con solo el permiso `read:packages` (GitHub ›
+   Settings › Developer settings › Personal access tokens › Tokens (classic)), dejarlo en la
+   variable de entorno e instalar:
+
+   ```powershell
+   $env:NODE_AUTH_TOKEN = "<token>"   # en bash: export NODE_AUTH_TOKEN=<token>
+   npm install @brunosilva9/atcsims-core @brunosilva9/atcsims-navdata
+   ```
+
+   Para no repetirlo en cada terminal, se guarda como variable de entorno del usuario (en Windows,
+   `setx NODE_AUTH_TOKEN <token>`), nunca en el `.npmrc` del proyecto.
+
+3. **En GitHub Actions** del otro repositorio, darle acceso de lectura en cada paquete: página del
+   paquete › **Package settings** › **Manage Actions access** › agregar el repositorio con rol
+   *Read*. Su workflow usa el `GITHUB_TOKEN` del propio repositorio:
+
+   ```yaml
+   permissions:
+     contents: read
+     packages: read
+   steps:
+     - uses: actions/checkout@v4
+     - uses: actions/setup-node@v4
+       with:
+         node-version: 20
+         registry-url: https://npm.pkg.github.com
+         scope: '@brunosilva9'
+     - run: npm ci
+       env:
+         NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+   ```
 
 ## Lo que este prototipo no es
 

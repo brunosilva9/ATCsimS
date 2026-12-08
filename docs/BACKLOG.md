@@ -23,42 +23,6 @@ Cada ítem está en uno de dos niveles:
 
 ## Next
 
-### N-11 · Motor y base de navegación como paquetes de GitHub Packages
-
-**Contexto.** Un simulador de radar para SCEL, en otro repositorio, necesita reutilizar el motor
-(`packages/core`) y la base de navegación (`packages/navdata`). Hoy los dos exportan TypeScript sin
-compilar, y `navdata` importa `data/*.json` desde fuera de su carpeta, así que no se pueden
-instalar desde otro repositorio.
-
-**Alcance.**
-
-1. Build de los dos paquetes a `dist/`: JavaScript ESM y declaraciones `.d.ts`, con los JSON de
-   `data/` incluidos en el paquete de `navdata`.
-2. `package.json` publicables: `exports` hacia `dist`, `files`, `publishConfig` hacia
-   `npm.pkg.github.com`, `repository` y licencia `UNLICENSED`. `navdata` depende de la versión
-   publicada de `core`.
-3. El desarrollo local sigue igual, sin compilar los paquetes antes de cada cambio.
-4. Workflow que publica al empujar un tag `packages-v*`, después de las mismas comprobaciones que
-   el despliegue, con `GITHUB_TOKEN`, y que falla si la versión ya existe.
-5. Versión común y manual: `npm run release:packages -- <versión>` sube la versión, actualiza las
-   dependencias y crea el tag.
-6. Sección en el README: cómo publicar y cómo instalar desde otro repositorio.
-
-**Criterios de aceptación.**
-
-- `npm ci`, `typecheck`, `test` y el build de la app pasan como hoy.
-- `npm pack --dry-run` de cada paquete muestra solo `dist/`.
-- Un proyecto aparte con TypeScript estricto instala los dos `.tgz` e importa los dos paquetes sin
-  errores.
-
-**Decisiones tomadas.**
-
-- Scope `@brunosilva9`: GitHub Packages exige que el scope sea el dueño del repositorio que
-  publica. Los paquetes pasan a llamarse `@brunosilva9/atcsims-core` y
-  `@brunosilva9/atcsims-navdata`.
-- El repositorio sigue público. Un paquete vinculado a un repositorio hereda su visibilidad, así
-  que los paquetes quedan públicos, igual que `data/*.json` en el repositorio.
-
 ### N-06 · Tope de velocidad sobre el suelo según la aeronave
 
 **Contexto.** La GS de cada tramo sale de la GS de la planilla del procedimiento o de la tabla de
