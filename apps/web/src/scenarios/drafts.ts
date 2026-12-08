@@ -11,7 +11,7 @@
  * El ID se recibe de fuera para que esto no dependa del banco (lib/storage.ts, que trae Firebase).
  */
 
-import type { ScenarioDraft } from './build.js';
+import type { ScenarioDraft } from '@brunosilva9/atcsims-core';
 import { SAMPLE_DRAFT } from './sample.js';
 
 export function emptyDraft(id: string): ScenarioDraft {

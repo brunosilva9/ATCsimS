@@ -5,28 +5,31 @@
  * que nivel. Las horas de paso no estan ahi — las pone el motor. Por eso el banco de ejercicios
  * guarda la receta y no el resultado: el dia que se corrija un dato de las planillas, los
  * ejercicios guardados se recalculan solos en vez de quedarse con los numeros viejos.
+ *
+ * Vive en core (N-18) para que el simulador radar calcule una receta del banco igual que ATCsimS.
  */
 
-import { aircraftSpeedCap, computeFlightPlan, profileFor, toFeet } from '@brunosilva9/atcsims-core';
+import { computeFlightPlan } from './eto.js';
+import type { GeneratorRequest } from './generator.js';
+import { aircraftSpeedCap, profileFor, toFeet } from './performance.js';
+import type { ExerciseMode } from './share.js';
 import type {
   AircraftType,
   CategoryPerformanceLevel,
   Configuration,
   Flight,
   FlightKind,
-  GeneratorRequest,
   HoldingPattern,
   PerformanceTable,
   Procedure,
   Scenario,
   UtcMinutes,
   Weather,
-} from '@brunosilva9/atcsims-core';
+} from './types.js';
 
 /**
- * Lo que build.ts necesita de la base de navegacion, pasado por quien llama en vez de importado
- * directo — para que este modulo siga siendo un util puro y testeable, sin acoplarse a de donde
- * sale la base (hoy Firestore via state/navdata.ts, antes @brunosilva9/atcsims-navdata).
+ * Lo que la receta necesita de la base de navegacion, pasado por quien llama en vez de importado
+ * directo, para no acoplarse a de donde sale la base (en ATCsimS, Firestore via state/navdata.ts).
  */
 export interface BuildContext {
   readonly findProcedure: (ident: string) => Procedure | undefined;
@@ -58,7 +61,8 @@ export interface FlightDraft {
   readonly levelFl: number;
   /**
    * De donde salio el vuelo. Es solo para el instructor (no viaja al alumno: buildFlight no lo
-   * copia). Ausente en las recetas guardadas antes de que existiera: scenarios/origin.ts lo deduce.
+   * copia). Ausente en las recetas guardadas antes de que existiera: ATCsimS lo deduce en
+   * apps/web/src/scenarios/origin.ts.
    */
   readonly source?: FlightSource;
 }
@@ -70,9 +74,6 @@ export interface FlightDraft {
  * - `sample`: viene del ejercicio de ejemplo («Partir del ejemplo»).
  */
 export type FlightSource = 'catalogue' | 'manual' | 'generator' | 'sample';
-
-/** Como se trabaja el ejercicio. Lo elige el instructor al armarlo. */
-export type ExerciseMode = 'practice' | 'exam';
 
 export interface ScenarioDraft {
   readonly id: string;
@@ -116,7 +117,7 @@ export interface BuiltScenario {
   readonly assumptions: readonly FlightAssumption[];
 }
 
-interface BuiltFlight {
+export interface BuiltFlight {
   readonly flight: Flight;
   readonly assumptions: readonly string[];
 }

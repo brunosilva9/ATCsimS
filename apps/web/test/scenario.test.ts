@@ -10,9 +10,9 @@ import { describe, expect, it } from 'vitest';
 import { formatHhmm, gradeExam, parseHhmm } from '@brunosilva9/atcsims-core';
 import { findProcedure, holdings, performance, ssrCodes } from '@brunosilva9/atcsims-navdata';
 
-import { decodePayload, encodePayload, parsePayload } from '../src/lib/share.js';
-import { buildScenario } from '../src/scenarios/build.js';
-import type { BuildContext, ScenarioDraft } from '../src/scenarios/build.js';
+import { decodePayload, encodePayload, parsePayload } from '@brunosilva9/atcsims-core';
+import { buildScenario } from '@brunosilva9/atcsims-core';
+import type { BuildContext, ScenarioDraft } from '@brunosilva9/atcsims-core';
 import { SAMPLE_DRAFT, buildSampleScenario } from '../src/scenarios/sample.js';
 
 /** Los tests siguen usando @brunosilva9/atcsims-navdata (los JSON estaticos), no Firestore: sin red. */

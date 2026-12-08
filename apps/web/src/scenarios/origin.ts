@@ -8,7 +8,7 @@
  * lo armo.
  */
 
-import type { FlightDraft, FlightSource, ScenarioDraft } from './build.js';
+import type { FlightDraft, FlightSource, ScenarioDraft } from '@brunosilva9/atcsims-core';
 
 export const SOURCE_LABEL: Readonly<Record<FlightSource, string>> = {
   catalogue: 'Catálogo',

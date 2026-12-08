@@ -16,7 +16,7 @@
 import { collection, deleteDoc, doc, getDoc, getDocs, setDoc } from 'firebase/firestore';
 
 import { auth, db } from './firebase.js';
-import type { ScenarioDraft } from '../scenarios/build.js';
+import type { ScenarioDraft } from '@brunosilva9/atcsims-core';
 
 const COLLECTION = 'scenarios';
 

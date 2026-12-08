@@ -2,7 +2,7 @@
   "name": "@brunosilva9/atcsims-core",
   "version": "0.1.0",
   "type": "module",
-  "description": "Dominio puro: tipos, motor de horas de paso, conflictos e instrucciones. Sin dependencias.",
+  "description": "Dominio puro: tipos, motor de horas de paso, conflictos, instrucciones y el formato del ejercicio compartido. Su única dependencia es lz-string.",
   "license": "UNLICENSED",
   "repository": {
     "type": "git",
@@ -27,6 +27,9 @@
   },
   "engines": {
     "node": ">=20"
+  },
+  "dependencies": {
+    "lz-string": "^1.5.0"
   },
   "scripts": {
     "build": "tsup",

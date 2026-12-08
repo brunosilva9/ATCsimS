@@ -13,8 +13,8 @@
 
 import { parseHhmm } from '@brunosilva9/atcsims-core';
 
-import { buildScenario } from './build.js';
-import type { BuildContext, BuiltScenario, ScenarioDraft } from './build.js';
+import { buildScenario } from '@brunosilva9/atcsims-core';
+import type { BuildContext, BuiltScenario, ScenarioDraft } from '@brunosilva9/atcsims-core';
 
 export const SAMPLE_DRAFT: ScenarioDraft = {
   id: 'sample-tegeb',
@@ -66,5 +66,3 @@ export const SAMPLE_DRAFT: ScenarioDraft = {
 export function buildSampleScenario(ctx: BuildContext): BuiltScenario {
   return buildScenario(SAMPLE_DRAFT, ctx);
 }
-
-export type { BuildContext, BuiltScenario, FlightAssumption, RejectedFlight } from './build.js';

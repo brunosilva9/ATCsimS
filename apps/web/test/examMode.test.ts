@@ -9,7 +9,7 @@ import { describe, expect, it } from 'vitest';
 import { findProcedure, holdings, performance } from '@brunosilva9/atcsims-navdata';
 
 import { ExamSession } from '../src/routes/ExamSession.js';
-import type { BuildContext } from '../src/scenarios/build.js';
+import type { BuildContext } from '@brunosilva9/atcsims-core';
 import { emptyDraft, sampleCopy } from '../src/scenarios/drafts.js';
 import { SAMPLE_DRAFT, buildSampleScenario } from '../src/scenarios/sample.js';
 

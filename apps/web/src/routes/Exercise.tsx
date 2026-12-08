@@ -17,7 +17,7 @@
 import { useMemo } from 'react';
 import { useSearchParams } from 'react-router-dom';
 
-import { decodePayload } from '../lib/share.js';
+import { decodePayload } from '@brunosilva9/atcsims-core';
 import { buildSampleScenario } from '../scenarios/sample.js';
 import { useBuildContext } from '../state/buildContext.js';
 import { ExamSession } from './ExamSession.js';

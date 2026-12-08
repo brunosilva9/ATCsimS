@@ -12,8 +12,8 @@ import type { AircraftType } from '@brunosilva9/atcsims-core';
 import { findProcedure, holdings, performance } from '@brunosilva9/atcsims-navdata';
 
 import { FlightProgressStrip } from '../src/components/FlightProgressStrip.js';
-import { buildScenario } from '../src/scenarios/build.js';
-import type { BuildContext, FlightDraft, ScenarioDraft } from '../src/scenarios/build.js';
+import { buildScenario } from '@brunosilva9/atcsims-core';
+import type { BuildContext, FlightDraft, ScenarioDraft } from '@brunosilva9/atcsims-core';
 import { SAMPLE_DRAFT } from '../src/scenarios/sample.js';
 
 const DHC6: AircraftType = {

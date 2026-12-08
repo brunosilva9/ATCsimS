@@ -14,7 +14,8 @@ import { Link, useNavigate } from 'react-router-dom';
 import { formatHhmm } from '@brunosilva9/atcsims-core';
 
 import { OriginTag } from '../components/OriginTag.js';
-import { downloadPayload, encodePayload, parsePayload } from '../lib/share.js';
+import { downloadPayload } from '../lib/share.js';
+import { encodePayload, parsePayload } from '@brunosilva9/atcsims-core';
 import {
   deleteDraft,
   listDrafts,
@@ -24,8 +25,8 @@ import {
   uploadLocalDrafts,
 } from '../lib/storage.js';
 import type { StoredDraft } from '../lib/storage.js';
-import { buildScenario } from '../scenarios/build.js';
-import type { ScenarioDraft } from '../scenarios/build.js';
+import { buildScenario } from '@brunosilva9/atcsims-core';
+import type { ScenarioDraft } from '@brunosilva9/atcsims-core';
 import { draftOrigin } from '../scenarios/origin.js';
 import { useBuildContext } from '../state/buildContext.js';
 import { useNavdataStore } from '../state/navdata.js';

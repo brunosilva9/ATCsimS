@@ -16,7 +16,7 @@ import { useMemo, useState } from 'react';
 import { formatHhmm, generateTraffic, parseHhmm } from '@brunosilva9/atcsims-core';
 import type { ConflictKind, GeneratorRequest, GeneratorResult } from '@brunosilva9/atcsims-core';
 
-import type { FlightDraft } from '../scenarios/build.js';
+import type { FlightDraft } from '@brunosilva9/atcsims-core';
 import { useNavdataStore } from '../state/navdata.js';
 import shared from '../routes/shared.module.css';
 import styles from './TrafficGenerator.module.css';
