@@ -1,6 +1,6 @@
 {
   "name": "@brunosilva9/atcsims-navdata",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "type": "module",
   "description": "Carga, tipa y sanea los JSON de data/.",
   "license": "UNLICENSED",
@@ -34,6 +34,6 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@brunosilva9/atcsims-core": "0.1.0"
+    "@brunosilva9/atcsims-core": "0.2.0"
   }
 }
