@@ -399,7 +399,7 @@ solo en `firestore.rules` de este repositorio. El borrador está en el anexo B d
 **Alcance.**
 
 1. Colecciones `radarScenarios`, `radarSafetyNetProfiles`, `radarSessions` (con las
-   subcolecciones `world`, `events` y `snapshots`) y `radarRuns`.
+   subcolecciones `world`, `events`, `pings` y `snapshots`) y `radarRuns`.
 2. Rol `pseudopiloto` en `users`.
 3. Pruebas de las reglas con el emulador de Firestore, y publicación en la consola.
 
@@ -410,7 +410,9 @@ solo en `firestore.rules` de este repositorio. El borrador está en el anexo B d
 - Ninguna regla existente de ATCsimS cambia de comportamiento.
 
 **Depende de.** RadarSimSquare N-08 (escenarios y resultados) y N-09 (sesiones y rol), donde el
-borrador se ajusta.
+borrador se ajusta. El bloque de `radarSessions` y `radarRuns` ya está probado contra el emulador con
+las escrituras reales del radar (`apps/radar/test/rules.emulator.test.ts` de RadarSimSquare); la
+prueba de este repositorio puede partir de esos casos.
 
 ### N-17 · Dependencias con avisos de seguridad
 
