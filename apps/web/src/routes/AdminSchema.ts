@@ -653,18 +653,23 @@ export const ADMIN_SCHEMAS: readonly CollectionSchema[] = [
     definition: {
       impact: 'armado',
       contains:
-        'Operadores por prefijo OACI de indicativo, con nombre y país.',
+        'Operadores por prefijo OACI de indicativo, con nombre, país y designador radiotelefónico (Doc 8585 de OACI: «LAN», «SKY»).',
       usedFor:
-        'La lista de operadores al crear un vuelo nuevo en el editor de ejercicios.',
+        'La lista de operadores al crear un vuelo nuevo en el editor de ejercicios. El designador radiotelefónico no lo usa ATCsimS: con él la voz del simulador radar dice el indicativo; sin él, lo deletrea.',
       onEdit:
-        'Cambia las opciones del formulario. No cambia horas.',
+        'Cambia las opciones del formulario. No cambia horas. El simulador radar toma el designador al cargar la base.',
       relations: [
         { collection: 'sampleFlights', how: 'El prefijo de cada indicativo.' },
         { collection: 'flightRoutes', how: 'El operador de cada ruta fija.' },
       ],
     },
     docId: { kind: 'field', field: 'icaoPrefix' },
-    fields: [tx('icaoPrefix', 'Prefijo OACI'), tx('name', 'Nombre'), tx('country', 'País', { nullable: true })],
+    fields: [
+      tx('icaoPrefix', 'Prefijo OACI'),
+      tx('name', 'Nombre'),
+      tx('country', 'País', { nullable: true }),
+      tx('telephony', 'Designador radiotelefónico', { nullable: true, optional: true }),
+    ],
   },
   {
     collection: 'sampleFlights',

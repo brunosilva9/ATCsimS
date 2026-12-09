@@ -125,6 +125,11 @@ niveles se crearon sin valores (`data/category-performance.json`, no sale de nin
 los completa el ATC: **una categoría con algún valor vacío no se usa**, y sus vuelos siguen con la
 tabla de jet declarando el supuesto.
 
+`operators` tiene en Firestore el campo opcional `telephony`: el designador radiotelefónico del
+Doc 8585 de OACI («LAN», «SKY»), con que se dice el indicativo por radio (N-15). No sale de ninguna
+planilla: se carga desde `/admin`, y un operador sin designador no lo tiene en el documento.
+ATCsimS no lo usa; lo lee la voz del simulador radar, que sin él deletrea el código OACI.
+
 ## Quién puede editar: la colección `users`
 
 Desde que `/admin` permite escribir, ya no alcanza con "solo lectura pública" — hace falta saber
@@ -201,7 +206,7 @@ Unidades: NM, pies, nudos, minutos, grados decimales (negativo S/W).
 | `aircraft-types.json` | 18 | extraído | Rango de velocidad por tipo OACI. En Firestore, además, `category` (N-07) |
 | `category-performance.json` | 11 | pendiente | GS y ascenso por nivel de turbohélice (7) y pistón (4), sin valores (ver § Firestore) |
 | `fleet.json` | 91 | extraído | Matrículas CC-XXX e indicativos especiales |
-| `operators.json` | 25 | extraído | Prefijos de indicativo |
+| `operators.json` | 25 | extraído | Prefijos de indicativo. En Firestore, además, `telephony` (N-15) |
 | `sample-flights.json` | 90 | extraído | Catálogo de vuelos comerciales para armar ejercicios |
 | `ssr.json` | 45 bloques | extraído | Pool de 360 códigos transpondedor, en bloques de 8 |
 | `aerodromes.json` | 32 | derivado | Códigos OACI de origen/destino, para elegir en el editor (no es de planilla, ver § Firestore) |

@@ -346,6 +346,14 @@ Los 36 operadores de Firestore tienen prefijo, nombre y país, pero no designado
 
 **Criterios de aceptación.** Los operadores de los vuelos de ejemplo tienen su designador cargado.
 
+**Avance.** El campo está en `/admin` (Operadores › Designador radiotelefónico), en el tipo
+`Operator` y en `data/README.md`. Falta cargar los designadores. Revisión de Firestore del 8 de
+diciembre de 2026: los 211 vuelos de ejemplo usan 34 prefijos de indicativo (los otros 47 son
+matrículas o indicativos sin prefijo OACI); 30 están en `operators` y 4 no (LAP, QTR, THY y UPS), y
+hay que crearlos antes de cargarles el designador. El campo `operator` de `sampleFlights` mezcla
+prefijos con nombres («LATAM», «Speedbird», «Yellow (DHL)»): el radar busca el operador por el
+prefijo del indicativo, no por ese campo.
+
 ---
 
 ## Maybe

@@ -61,3 +61,15 @@ describe('omitEmptyOptionals', () => {
     expect(clean).toHaveProperty('_review', 'dato contradictorio');
   });
 });
+
+describe('designador radiotelefónico de los operadores (N-15)', () => {
+  const operators = schemaFor('operators')!;
+
+  it('se edita desde /admin y, vacío, no se guarda', () => {
+    expect(operators.fields.find((f) => f.key === 'telephony')).toMatchObject({ optional: true });
+    const empty = omitEmptyOptionals(operators.fields, { icaoPrefix: 'SKU', name: 'Sky Airline', country: 'Chile', telephony: null });
+    expect(empty).not.toHaveProperty('telephony');
+    const loaded = omitEmptyOptionals(operators.fields, { icaoPrefix: 'LAN', name: 'LATAM Airlines Chile', country: 'Chile', telephony: 'LAN' });
+    expect(loaded).toHaveProperty('telephony', 'LAN');
+  });
+});

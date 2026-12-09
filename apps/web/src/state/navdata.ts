@@ -56,6 +56,12 @@ export interface Operator {
   readonly icaoPrefix: string;
   readonly name: string;
   readonly country: string | null;
+  /**
+   * Designador radiotelefónico del Doc 8585 de OACI («LAN», «SKY»), con que se dice el indicativo
+   * por radio (N-15). Lo usa la voz del simulador radar; ATCsimS solo lo edita. Ausente = sin
+   * cargar: no hay planilla que lo traiga.
+   */
+  readonly telephony?: string;
 }
 
 export interface SsrBlock {
