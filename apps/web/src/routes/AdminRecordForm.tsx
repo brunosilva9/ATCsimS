@@ -16,7 +16,7 @@ import type { IntegrityIssue } from '@brunosilva9/atcsims-core';
 import { db } from '../lib/firebase.js';
 import { useNavdataStore } from '../state/navdata.js';
 import type { CollectionSchema, FieldSchema, NestedArrayFieldSchema } from './AdminSchema.js';
-import { computeDocId, fieldProblems, formatUpdatedAt, numberRows, prepareRecord, wrapNestedArrays } from './AdminSchema.js';
+import { computeDocId, dmeProblems, fieldProblems, formatUpdatedAt, numberRows, prepareRecord, wrapNestedArrays } from './AdminSchema.js';
 import { datasetFrom, datasetWithEdit, isIntegritySlot } from './AdminValidation.js';
 import shared from './shared.module.css';
 import styles from './AdminRecordForm.module.css';
@@ -281,11 +281,15 @@ export function AdminRecordForm({ schema, initial, onClose }: AdminRecordFormPro
     const originalId = initial !== null ? computeDocId(schema, initial) : null;
 
     // Lo que de verdad se escribe (ver prepareRecord): tramos numerados, sin los opcionales
-    // vacios y con la distancia de los tramos de STAR que no la tenian. La validacion mira este
-    // mismo registro, no el borrador con sus null.
-    const clean = prepareRecord(schema, draft);
+    // vacios, con la distancia de los tramos de STAR que no la tenian y la posicion de un punto
+    // DME. La validacion mira este mismo registro, no el borrador con sus null.
+    const { fixes } = useNavdataStore.getState();
+    const clean = prepareRecord(schema, draft, fixes);
 
-    const problems = fieldProblems(schema.fields, clean);
+    const problems = [
+      ...fieldProblems(schema.fields, clean),
+      ...(schema.collection === 'fixes' ? dmeProblems(clean, fixes) : []),
+    ];
     if (problems.length > 0) {
       setBlocking([]);
       setWarnings([]);

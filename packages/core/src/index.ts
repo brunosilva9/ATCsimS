@@ -1,6 +1,7 @@
 export * from './types.js';
 export * from './time.js';
 export * from './geo.js';
+export * from './dme.js';
 export * from './performance.js';
 export * from './transitionLevel.js';
 export * from './eto.js';

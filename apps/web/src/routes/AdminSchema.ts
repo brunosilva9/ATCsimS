@@ -8,6 +8,9 @@
  * a propósito, para que un documento creado desde /admin conviva con uno subido desde ahí).
  */
 
+import { dmeDefinitionOf, dmeFixPosition, hasPartialDme } from '@brunosilva9/atcsims-core';
+import type { Fix } from '@brunosilva9/atcsims-core';
+
 export type FieldType =
   | 'text'
   | 'number'
@@ -38,6 +41,9 @@ export interface FieldSchemaBase {
    * aunque el valor fuera null, y se guardaba el null.
    */
   readonly required?: boolean;
+  /** Solo number: el rango admitido, inclusive (una latitud fuera de -90..90 no se guarda). */
+  readonly min?: number;
+  readonly max?: number;
 }
 
 export interface SelectFieldSchema extends FieldSchemaBase {
@@ -217,6 +223,11 @@ export function fieldProblems(
         }
       }
     }
+    if (field.type === 'number' && typeof value === 'number') {
+      if ((field.min !== undefined && value < field.min) || (field.max !== undefined && value > field.max)) {
+        problems.push(`${prefix}${field.label}: ${value} está fuera del rango ${field.min ?? '…'} a ${field.max ?? '…'}`);
+      }
+    }
     if (field.type === 'nestedArray' && Array.isArray(value)) {
       const { itemFields } = field as NestedArrayFieldSchema;
       value.forEach((row: unknown, i) => {
@@ -278,13 +289,74 @@ export function unwrapNestedArrays(value: unknown): unknown {
 }
 
 /**
- * El registro como se valida y se guarda: tramos numerados, sin opcionales vacios y, en una
- * STAR, con la distancia de los tramos que no la tenian. Falta solo envolver los arreglos
- * anidados (`wrapNestedArrays`), que se hace al escribir en Firestore.
+ * Campos que cambiaron de nombre en Firestore. Se renombran al leer, asi que el formulario de
+ * /admin abre con el nombre nuevo y, como el guardado reemplaza el documento entero, el primer
+ * guardado deja el documento migrado sin un script que escriba en produccion.
  */
-export function prepareRecord(schema: CollectionSchema, draft: Record<string, unknown>): Record<string, unknown> {
+const LEGACY_FIELDS: Readonly<Record<string, Readonly<Record<string, string>>>> = {
+  // N-13: «rpn» era un error de transcripcion de la planilla; son vueltas por minuto.
+  radars: { rpn: 'rpm' },
+};
+
+export function renameLegacyFields(collection: string, record: Record<string, unknown>): Record<string, unknown> {
+  const renames = LEGACY_FIELDS[collection];
+  if (renames === undefined) return record;
+  const out: Record<string, unknown> = { ...record };
+  for (const [legacy, current] of Object.entries(renames)) {
+    if (!(legacy in out)) continue;
+    if (isBlank(out[current])) out[current] = out[legacy];
+    delete out[legacy];
+  }
+  return out;
+}
+
+/**
+ * Un punto DME sin coordenadas las toma de su radioayuda, radial y distancia (N-13), como una
+ * STAR toma la distancia de sus tramos. Una coordenada ya cargada no se toca aunque no coincida:
+ * la revision de integridad avisa la diferencia (`dmeIssues` en core).
+ */
+export function placeDmeFix(record: Record<string, unknown>, fixes: readonly Fix[]): Record<string, unknown> {
+  if (!isBlank(record['lat']) || !isBlank(record['lon'])) return record;
+  const definition = dmeDefinitionOf(record as unknown as Fix);
+  if (definition === null) return record;
+  const placement = dmeFixPosition(fixes.find((f) => f.ident === definition.navaid), definition.radialDeg, definition.distanceNm);
+  return placement.kind === 'PLACED' ? { ...record, lat: placement.lat, lon: placement.lon } : record;
+}
+
+/**
+ * Por que no se pudo calcular la posicion de un punto DME que quedo sin coordenadas. Bloquea el
+ * guardado: si no, el punto se guardaria con sus tres datos y sin posicion, y nada lo diria. Una
+ * radioayuda que no existe la informa la revision de integridad.
+ */
+export function dmeProblems(record: Record<string, unknown>, fixes: readonly Fix[]): string[] {
+  const fix = record as unknown as Fix;
+  if (hasPartialDme(fix)) return ['Punto DME: faltan datos (van radioayuda, radial y distancia, o ninguno)'];
+  if (!isBlank(record['lat']) || !isBlank(record['lon'])) return [];
+  const definition = dmeDefinitionOf(fix);
+  if (definition === null) return [];
+  const navaid = fixes.find((f) => f.ident === definition.navaid);
+  if (navaid === undefined) return [];
+  const placement = dmeFixPosition(navaid, definition.radialDeg, definition.distanceNm);
+  return placement.kind === 'MISSING'
+    ? [`Posición: no se puede calcular desde ${definition.navaid} porque ${placement.reason}. Cárgala en el fix ${definition.navaid}`]
+    : [];
+}
+
+/**
+ * El registro como se valida y se guarda: tramos numerados, sin opcionales vacios y, en una
+ * STAR, con la distancia de los tramos que no la tenian; en un punto DME, con su posicion.
+ * Falta solo envolver los arreglos anidados (`wrapNestedArrays`), que se hace al escribir en
+ * Firestore. `fixes` es la base actual, para ubicar la radioayuda de un punto DME.
+ */
+export function prepareRecord(
+  schema: CollectionSchema,
+  draft: Record<string, unknown>,
+  fixes: readonly Fix[] = []
+): Record<string, unknown> {
   const clean = omitEmptyOptionals(schema.fields, renumberSequences(schema.fields, draft));
-  return schema.collection === 'procedures' ? fillStarLegDistances(clean) : clean;
+  if (schema.collection === 'procedures') return fillStarLegDistances(clean);
+  if (schema.collection === 'fixes') return placeDmeFix(clean, fixes);
+  return clean;
 }
 
 const nm = (key: string, label: string, opts: Partial<FieldSchemaBase> = {}): FieldSchema => ({
@@ -319,6 +391,12 @@ const sel = (
   ...opts,
 });
 
+// Grados decimales WGS84, sur y oeste negativos (PLAN_MAPA.md §6).
+const LATITUDE = { min: -90, max: 90 } as const;
+const LONGITUDE = { min: -180, max: 180 } as const;
+// Variacion y declinacion: positivas al este, como las usa el radar.
+const DEGREES_EAST = { min: -180, max: 180 } as const;
+
 export const ADMIN_SCHEMAS: readonly CollectionSchema[] = [
   {
     collection: 'fixes',
@@ -326,11 +404,11 @@ export const ADMIN_SCHEMAS: readonly CollectionSchema[] = [
     definition: {
       impact: 'calculo',
       contains:
-        'Puntos de notificación: designador, nombre, tipo, coordenadas, alcance (TMA o ruta), elevación, MEA y MCL.',
+        'Puntos de notificación: designador, nombre, tipo, coordenadas, alcance (TMA o ruta), elevación, MEA y MCL. Un punto DME trae además su radioayuda, el radial magnético y la distancia; una radioayuda VOR, la declinación de su estación.',
       usedFor:
-        'Las coordenadas miden la distancia de un directo: sin ellas, el directo se rechaza. El alcance TMA marca dónde rige la separación radar en la detección de conflictos. Elevación, MEA y MCL solo se consultan en Navegación.',
+        'Las coordenadas miden la distancia de un directo: sin ellas, el directo se rechaza. El alcance TMA marca dónde rige la separación radar en la detección de conflictos. El simulador radar dibuja los fixes con coordenadas en su mapa. Elevación, MEA y MCL solo se consultan en Navegación.',
       onEdit:
-        'Un cambio de coordenadas o de alcance se aplica a los ejercicios al abrirlos. Tipo y alcance son obligatorios. No se puede guardar un designador que deje sin fix a un procedimiento, una aerovía o una espera.',
+        'Un cambio de coordenadas o de alcance se aplica a los ejercicios al abrirlos. Tipo y alcance son obligatorios. No se puede guardar un designador que deje sin fix a un procedimiento, una aerovía o una espera. En un punto DME sin coordenadas, la posición se calcula al guardar con la coordenada y la declinación de su radioayuda; para recalcularla, se vacían latitud y longitud.',
       relations: [
         { collection: 'procedures', how: 'Cada tramo nombra un fix por su designador.' },
         { collection: 'airways', how: 'La secuencia de cada aerovía.' },
@@ -344,12 +422,16 @@ export const ADMIN_SCHEMAS: readonly CollectionSchema[] = [
       tx('ident', 'Ident'),
       tx('name', 'Nombre'),
       sel('type', 'Tipo', ['WAYPOINT', 'VOR', 'NDB', 'DME_FIX', 'ALTITUDE_POINT'], { required: true }),
-      nm('lat', 'Latitud', { nullable: true }),
-      nm('lon', 'Longitud', { nullable: true }),
+      nm('lat', 'Latitud', { nullable: true, ...LATITUDE }),
+      nm('lon', 'Longitud', { nullable: true, ...LONGITUDE }),
       nm('elevationFt', 'Elevación (ft)', { nullable: true }),
       sel('scope', 'Alcance', ['TMA', 'ENR'], { required: true }),
       nm('meaFt', 'MEA (ft)', { nullable: true }),
       nm('mclFt', 'MCL (ft)', { nullable: true }),
+      tx('dmeNavaid', 'Punto DME: radioayuda', { nullable: true, optional: true }),
+      nm('dmeRadialDeg', 'Punto DME: radial (° magnéticos)', { nullable: true, optional: true, min: 0, max: 360 }),
+      nm('dmeDistanceNm', 'Punto DME: distancia (NM)', { nullable: true, optional: true, min: 0 }),
+      nm('stationDeclinationDeg', 'VOR: declinación de la estación (°, + este)', { nullable: true, optional: true, ...DEGREES_EAST }),
       bo('_inferred', 'Inferido (no estaba en la base)'),
     ],
   },
@@ -436,11 +518,11 @@ export const ADMIN_SCHEMAS: readonly CollectionSchema[] = [
     definition: {
       impact: 'consulta',
       contains:
-        'Pistas de SCEL: rumbo magnético, largo, ILS, RNAV y configuración.',
+        'Un documento por sentido de pista de SCEL (17L, 35R…): rumbo magnético, largo, ILS, RNAV, configuración y el umbral de ese sentido, con coordenadas y elevación.',
       usedFor:
-        'Referencia. La pista en uso de cada ejercicio se elige en el editor y no se lee de aquí.',
+        'Referencia en ATCsimS: la pista en uso de cada ejercicio se elige en el editor y no se lee de aquí. El simulador radar dibuja la pista entre los umbrales de sus dos sentidos.',
       onEdit:
-        'No cambia ningún cálculo.',
+        'No cambia ningún cálculo de ATCsimS. Los umbrales se ven en el radar al cargar la base.',
       relations: [
         { collection: 'procedures', how: 'Cada procedimiento indica su pista.' },
         { collection: 'approaches', how: 'Cada aproximación es a una pista.' },
@@ -456,6 +538,9 @@ export const ADMIN_SCHEMAS: readonly CollectionSchema[] = [
       bo('ils', 'ILS'),
       bo('rnav', 'RNAV'),
       sel('configuration', 'Configuración', ['NORTE', 'SUR']),
+      nm('thresholdLat', 'Umbral: latitud', { nullable: true, optional: true, ...LATITUDE }),
+      nm('thresholdLon', 'Umbral: longitud', { nullable: true, optional: true, ...LONGITUDE }),
+      nm('thresholdElevationFt', 'Umbral: elevación (ft)', { nullable: true, optional: true }),
     ],
   },
   {
@@ -749,18 +834,27 @@ export const ADMIN_SCHEMAS: readonly CollectionSchema[] = [
     definition: {
       impact: 'consulta',
       contains:
-        'Radares de vigilancia: equipo, tipo, alcance, RPN y unidad.',
+        'Radares de vigilancia: equipo, tipo, alcance, vueltas por minuto, unidad y la posición y elevación de la antena.',
       usedFor:
-        'Referencia. La detección de conflictos no usa el alcance radar: la separación radar rige en los fixes con alcance TMA.',
+        'En ATCsimS, referencia: la detección de conflictos no usa el alcance radar, la separación radar rige en los fixes con alcance TMA. El simulador radar crea un sensor por cada radar con posición y elevación: sin ellas no genera blancos.',
       onEdit:
-        'No cambia nada en la aplicación.',
+        'No cambia nada en ATCsimS. El radar toma los sensores al cargar la base.',
       relations: [
         { collection: 'units', how: 'La unidad del radar.' },
         { collection: 'fixes', how: 'El alcance TMA de cada fix.' },
       ],
     },
     docId: { kind: 'computed', compute: (r) => slugify(String(r.equipment ?? '')) },
-    fields: [tx('equipment', 'Equipo'), tx('type', 'Tipo'), nm('rangeNm', 'Alcance (NM)'), nm('rpn', 'RPN'), tx('unit', 'Unidad')],
+    fields: [
+      tx('equipment', 'Equipo'),
+      tx('type', 'Tipo'),
+      nm('rangeNm', 'Alcance (NM)'),
+      nm('rpm', 'Vueltas por minuto'),
+      tx('unit', 'Unidad'),
+      nm('lat', 'Antena: latitud', { nullable: true, optional: true, ...LATITUDE }),
+      nm('lon', 'Antena: longitud', { nullable: true, optional: true, ...LONGITUDE }),
+      nm('elevationFt', 'Antena: elevación (ft)', { nullable: true, optional: true }),
+    ],
   },
   {
     collection: 'tma',
@@ -795,9 +889,9 @@ export const ADMIN_SCHEMAS: readonly CollectionSchema[] = [
     definition: {
       impact: 'armado',
       contains:
-        'Códigos OACI de los aeródromos de origen y destino, con su nombre cuando está confirmado.',
+        'Códigos OACI de los aeródromos de origen y destino, con su nombre cuando está confirmado, y la posición, elevación y variación magnética de los que la tienen cargada.',
       usedFor:
-        'Las listas de origen y destino del editor de ejercicios y del formulario de vuelo nuevo.',
+        'Las listas de origen y destino del editor de ejercicios y del formulario de vuelo nuevo. El simulador radar toma de SCEL su posición, su elevación y la variación magnética con que muestra rumbos magnéticos.',
       onEdit:
         'Cambia las opciones de esas listas. No cambia horas.',
       relations: [
@@ -812,6 +906,10 @@ export const ADMIN_SCHEMAS: readonly CollectionSchema[] = [
       // vuelos de ejemplo, para elegirlos de una lista en el editor de ejercicios en vez de
       // escribirlos a mano. El nombre queda en null hasta que alguien lo confirme.
       tx('name', 'Nombre', { nullable: true }),
+      nm('lat', 'Latitud', { nullable: true, optional: true, ...LATITUDE }),
+      nm('lon', 'Longitud', { nullable: true, optional: true, ...LONGITUDE }),
+      nm('elevationFt', 'Elevación (ft)', { nullable: true, optional: true }),
+      nm('magneticVariationDeg', 'Variación magnética (°, + este)', { nullable: true, optional: true, ...DEGREES_EAST }),
     ],
   },
   {

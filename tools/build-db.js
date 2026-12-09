@@ -673,9 +673,9 @@ const SEPARATION = [
 ];
 
 const RADARS = [
-  { equipment: 'PSR Santiago - Cerro Colorado', type: 'PSR', rangeNm: 80, rpn: 15, unit: 'Santiago APP/ACC' },
-  { equipment: 'MSSR Santiago - Cerro Colorado', type: 'MSSR', rangeNm: 250, rpn: 15, unit: 'Santiago APP/ACC' },
-  { equipment: 'MSSR Santiago - Yerbas Buenas', type: 'MSSR', rangeNm: 250, rpn: 12, unit: 'Santiago APP/ACC' },
+  { equipment: 'PSR Santiago - Cerro Colorado', type: 'PSR', rangeNm: 80, rpm: 15, unit: 'Santiago APP/ACC' },
+  { equipment: 'MSSR Santiago - Cerro Colorado', type: 'MSSR', rangeNm: 250, rpm: 15, unit: 'Santiago APP/ACC' },
+  { equipment: 'MSSR Santiago - Yerbas Buenas', type: 'MSSR', rangeNm: 250, rpm: 12, unit: 'Santiago APP/ACC' },
 ];
 
 const UNITS = [

@@ -129,6 +129,44 @@ for (const s of separation) {
   keys.add(key);
 }
 
+// 7b. Puntos DME (N-13): mismo chequeo que dmeIssues en packages/core/src/dme.ts. Los tres datos
+//     van juntos, la radioayuda existe y, si el punto trae posicion, calza con la calculada.
+const EARTH_RADIUS_NM = 3440.065;
+const rad = (d) => (d * Math.PI) / 180;
+const deg = (r) => (r * 180) / Math.PI;
+const greatCircleNm = (a, b) => {
+  const h = Math.sin(rad(b.lat - a.lat) / 2) ** 2 + Math.cos(rad(a.lat)) * Math.cos(rad(b.lat)) * Math.sin(rad(b.lon - a.lon) / 2) ** 2;
+  return 2 * EARTH_RADIUS_NM * Math.asin(Math.min(1, Math.sqrt(h)));
+};
+const destination = (from, bearingDeg, nm) => {
+  const d = nm / EARTH_RADIUS_NM;
+  const b = rad(bearingDeg);
+  const lat1 = rad(from.lat);
+  const lat2 = Math.asin(Math.sin(lat1) * Math.cos(d) + Math.cos(lat1) * Math.sin(d) * Math.cos(b));
+  const lon2 = rad(from.lon) + Math.atan2(Math.sin(b) * Math.sin(d) * Math.cos(lat1), Math.cos(d) - Math.sin(lat1) * Math.sin(lat2));
+  return { lat: deg(lat2), lon: ((deg(lon2) + 540) % 360) - 180 };
+};
+for (const f of fixes) {
+  const parts = [f.dmeNavaid, f.dmeRadialDeg, f.dmeDistanceNm].filter((v) => v !== undefined);
+  if (parts.length === 0) continue;
+  if (parts.length < 3) {
+    fail(`fix ${f.ident}: el punto DME necesita radioayuda, radial y distancia`);
+    continue;
+  }
+  const navaid = byIdent.get(f.dmeNavaid);
+  if (!navaid) {
+    fail(`fix ${f.ident}: radioayuda desconocida "${f.dmeNavaid}"`);
+    continue;
+  }
+  if (navaid.lat === null || navaid.lon === null || navaid.stationDeclinationDeg === undefined) continue;
+  if (f.lat === null || f.lon === null) continue;
+  const placed = destination(navaid, f.dmeRadialDeg + navaid.stationDeclinationDeg, f.dmeDistanceNm);
+  const gap = greatCircleNm(f, placed);
+  if (gap > 0.5) {
+    warn(`fix ${f.ident}: la posición guardada está a ${gap.toFixed(1)} NM de la que dan ${f.dmeNavaid}, radial ${f.dmeRadialDeg} y ${f.dmeDistanceNm} NM`);
+  }
+}
+
 // 8. entryAirways: toda STAR deberia traer de que aerovia entra (CIRC-STAR-SID). Que cuadre con
 //    una region geografica real es cosa de packages/core/src/originRegions.ts, no de esta base.
 for (const p of procedures) {

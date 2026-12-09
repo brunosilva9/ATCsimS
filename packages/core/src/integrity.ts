@@ -9,6 +9,7 @@
  * bloquean: son igual que en validate.js, informativos.
  */
 
+import { dmeIssues } from './dme.js';
 import type {
   Airway,
   Fix,
@@ -139,6 +140,9 @@ export function checkIntegrity(dataset: IntegrityDataset): readonly IntegrityIss
     if (seenSeparation.has(key)) fail(`separation: combinacion duplicada ${key}`);
     seenSeparation.add(key);
   }
+
+  // 6. Puntos DME (N-13): definicion completa, radioayuda conocida y posicion que calza
+  for (const f of dataset.fixes) issues.push(...dmeIssues(f, byIdent));
 
   return issues;
 }

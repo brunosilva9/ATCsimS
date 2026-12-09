@@ -250,7 +250,7 @@ minima_separacion {
 
 Fuente: hoja `RDRs` (cita AIP Chile ENR 1.6-7).
 
-| equipo | alcance_nm | rpn | dependencia |
+| equipo | alcance_nm | rpm | dependencia |
 |---|---|---|---|
 | PSR Santiago — Cerro Colorado | 80 | 15 | Santiago APP/ACC |
 | MSSR Santiago — Cerro Colorado | 250 | 15 | Santiago APP/ACC |

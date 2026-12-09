@@ -37,6 +37,19 @@ export interface Fix {
   readonly mclFt: number | null;
   /** true = no venia en la base; se creo porque un procedimiento o aerovia lo citaba. */
   readonly _inferred?: boolean;
+  /**
+   * Punto DME (N-13): radioayuda, radial magnetico desde ella y distancia que lo definen. La
+   * publicacion da estos tres datos y no la coordenada; /admin calcula la posicion con ellos
+   * (`dmeFixPosition`). Van los tres o ninguno.
+   */
+  readonly dmeNavaid?: string;
+  readonly dmeRadialDeg?: number;
+  readonly dmeDistanceNm?: number;
+  /**
+   * Solo en una radioayuda VOR: declinacion de la estacion, en grados, positiva al este. Es la
+   * que convierte sus radiales en rumbos verdaderos, y puede diferir de la variacion de hoy.
+   */
+  readonly stationDeclinationDeg?: number;
 }
 
 export interface ProcedureLeg {
@@ -182,6 +195,13 @@ export interface Runway {
   readonly ils: boolean;
   readonly rnav: boolean;
   readonly configuration: Configuration;
+  /**
+   * Umbral de este sentido de pista (N-13): cada documento es un sentido (17L, 35R), asi que los
+   * dos umbrales de una pista fisica estan en sus dos documentos. Los lee el simulador radar.
+   */
+  readonly thresholdLat?: number;
+  readonly thresholdLon?: number;
+  readonly thresholdElevationFt?: number;
 }
 
 // ----------------------------------------------------------------- escenario

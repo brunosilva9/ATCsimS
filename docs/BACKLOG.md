@@ -320,11 +320,30 @@ de [PLAN_MAPA.md](PLAN_MAPA.md) §6 para no hacerlo dos veces.
 **Decisiones pendientes.**
 
 - Fuente de la posición de las antenas: la dependencia o el AIP (ENR 1.6).
-- Dónde se guarda la variación magnética y con qué época.
-- Nombres de los campos. El radar ya los lee con estos, que siguen PLAN_MAPA.md §6: `lat`, `lon` y
-  `elevationFt` en `radars` y `aerodromes`; `thresholdLat`, `thresholdLon` y
-  `thresholdElevationFt` en `runways`; `magneticVariationDeg` (positiva al este) en `tma` o en el
-  aeródromo. Si se eligen otros, se cambian también en el radar.
+- Época de la variación magnética de SCEL: el valor que se cargue y de qué año es.
+- Declinación de cada estación VOR que define un punto DME (AMB, DGO, TBN, VTN) y qué radioayuda
+  es «EL» en los puntos EL220 a EL449: no está en `fixes`.
+
+**Decisiones tomadas.**
+
+- Nombres de los campos, los que ya lee el radar (PLAN_MAPA.md §6): `lat`, `lon` y `elevationFt`
+  en `radars` y `aerodromes`; `thresholdLat`, `thresholdLon` y `thresholdElevationFt` en
+  `runways`, uno por sentido de pista.
+- La variación magnética va en el aeródromo (`aerodromes.magneticVariationDeg`, positiva al
+  este), como la publica el AIP en AD 2.2; no en `tma`.
+- Un punto DME guarda `dmeNavaid`, `dmeRadialDeg` y `dmeDistanceNm`, y su radioayuda VOR, la
+  declinación de la estación (`stationDeclinationDeg`). El radial se pasa a verdadero con esa
+  declinación y no con la variación de hoy, que puede diferir varios grados.
+- `rpn` se renombra al leer y cada documento queda como `rpm` al guardarlo desde `/admin`, sin un
+  script que escriba en producción.
+
+**Avance.** El punto 6 está hecho: los campos se editan desde `/admin`, con el rango de latitud,
+longitud, radial y variación controlado al guardar. En un punto DME sin coordenadas, `/admin` las
+calcula con la coordenada y la declinación de su radioayuda (`dmeFixPosition` en `core`, sobre la
+misma esfera que mide los directos), y no guarda si falta alguna de las dos. La revisión de
+integridad (`core` y `tools/validate.js`) rechaza un punto DME con datos a medias o una radioayuda
+inexistente, y avisa si la posición guardada se aleja más de 0,5 NM de la calculada. Falta cargar
+los datos (puntos 1 a 5).
 
 ### N-14 · Tipos de la base en `core`
 

@@ -30,7 +30,7 @@ import { EXCLUDED_AIRWAYS, EXCLUDED_FIXES, EXCLUDED_PROCEDURES } from '@brunosil
 import type { SampleFlight } from '@brunosilva9/atcsims-navdata';
 
 import { db } from '../lib/firebase.js';
-import { omitEmptyOptionals, schemaFor, unwrapNestedArrays } from '../routes/AdminSchema.js';
+import { omitEmptyOptionals, renameLegacyFields, schemaFor, unwrapNestedArrays } from '../routes/AdminSchema.js';
 
 // ------------------------------------------------------- formas sin tipo propio en @brunosilva9/atcsims-core
 // Estos 7 archivos no los usa el motor de calculo, asi que nunca necesitaron un tipo en el
@@ -81,8 +81,13 @@ export interface Radar {
   readonly equipment: string;
   readonly type: string;
   readonly rangeNm: number;
-  readonly rpn: number;
+  /** Vueltas por minuto. En Firestore se llamaba `rpn`; se renombra al leer (N-13). */
+  readonly rpm: number;
   readonly unit: string;
+  /** Posicion y elevacion de la antena (N-13). Las lee el simulador radar: sin ellas no hay blancos. */
+  readonly lat?: number;
+  readonly lon?: number;
+  readonly elevationFt?: number;
 }
 
 export interface Tma {
@@ -100,6 +105,12 @@ export interface Tma {
 export interface Aerodrome {
   readonly icao: string;
   readonly name: string | null;
+  /** Posicion y elevacion (N-13, PLAN_MAPA.md §6). Ausentes mientras no se carguen. */
+  readonly lat?: number;
+  readonly lon?: number;
+  readonly elevationFt?: number;
+  /** Grados, positiva al este (N-13). El simulador radar usa la de SCEL. */
+  readonly magneticVariationDeg?: number;
 }
 
 /**
@@ -117,7 +128,8 @@ export interface FlightRoute {
 // ------------------------------------------------------------------------- lectura de Firestore
 
 /**
- * Cada doc trae `_meta` inyectado por upload-firestore.js; no es parte del registro en si.
+ * Cada doc trae `_meta` inyectado por upload-firestore.js; no es parte del registro en si. Los
+ * campos que cambiaron de nombre (`rpn` de radars) llegan con el nombre nuevo.
  *
  * Ademas se sacan los campos opcionales que vienen en null: /admin los guardaba asi hasta que
  * existio `optional` en AdminSchema, y en Firestore quedaron docs con `sourceTotalTimeMin: null`
@@ -128,7 +140,8 @@ async function fetchCollection<T>(name: string): Promise<T[]> {
   const snap = await getDocs(collection(db, name));
   const schema = schemaFor(name);
   return snap.docs.map((d) => {
-    const { _meta, ...rest } = d.data() as Record<string, unknown>;
+    const { _meta, ...raw } = d.data() as Record<string, unknown>;
+    const rest = renameLegacyFields(name, raw);
     return (schema ? omitEmptyOptionals(schema.fields, rest) : rest) as T;
   });
 }

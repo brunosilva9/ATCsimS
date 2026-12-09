@@ -130,6 +130,28 @@ Doc 8585 de OACI («LAN», «SKY»), con que se dice el indicativo por radio (N-
 planilla: se carga desde `/admin`, y un operador sin designador no lo tiene en el documento.
 ATCsimS no lo usa; lo lee la voz del simulador radar, que sin él deletrea el código OACI.
 
+**Datos de vigilancia (N-13).** El simulador radar lee de Firestore estos campos opcionales, que no
+salen de ninguna planilla y se cargan desde `/admin` (un dato sin cargar no está en el documento):
+
+| Colección | Campos | Para qué |
+|---|---|---|
+| `radars` | `lat`, `lon`, `elevationFt` | Posición y elevación de la antena. Sin ellas el radar no crea el sensor ni genera blancos |
+| `aerodromes` | `lat`, `lon`, `elevationFt`, `magneticVariationDeg` | Posición del aeródromo y variación magnética (grados, positiva al este). El radar usa la de SCEL para mostrar rumbos magnéticos |
+| `runways` | `thresholdLat`, `thresholdLon`, `thresholdElevationFt` | Umbral de ese sentido de pista: los dos umbrales de una pista física están en sus dos documentos (17L y 35R) |
+| `fixes` | `dmeNavaid`, `dmeRadialDeg`, `dmeDistanceNm` | Un punto DME (D25AMB) se publica por radioayuda, radial magnético y distancia. Van los tres o ninguno |
+| `fixes` | `stationDeclinationDeg` | En una radioayuda VOR, la declinación de su estación (positiva al este) |
+
+En un punto DME sin coordenadas, `/admin` calcula `lat` y `lon` al guardar: pasa el radial a
+verdadero con la declinación de la estación y recorre la distancia sobre la misma esfera con que
+el motor mide los directos (`dmeFixPosition` en `packages/core/src/dme.ts`). Si a la radioayuda le
+falta la coordenada o la declinación, no guarda: no se usa la variación de hoy en su lugar. Una
+coordenada ya cargada no se recalcula; si se aleja más de 0,5 NM de la calculada, la revisión de
+integridad lo avisa.
+
+En `radars`, la velocidad de giro se llamaba `rpn` (error de transcripción) y ahora es `rpm`. La
+app renombra el campo al leer, así que cada documento queda migrado la primera vez que se guarda
+desde `/admin`; el simulador radar lee los dos nombres.
+
 ## Quién puede editar: la colección `users`
 
 Desde que `/admin` permite escribir, ya no alcanza con "solo lectura pública" — hace falta saber
@@ -192,15 +214,15 @@ Unidades: NM, pies, nudos, minutos, grados decimales (negativo S/W).
 
 | Archivo | Registros | Método | Contenido |
 |---|---|---|---|
-| `fixes.json` | 107 | extraído | Puntos de notificación. 46 con coordenada, 61 sin |
+| `fixes.json` | 107 | extraído | Puntos de notificación. 46 con coordenada, 61 sin. En Firestore, además, los datos de los puntos DME (N-13) |
 | `procedures.json` | 21 | extraído | 8 STAR + 13 SID con secuencia de fixes y distancias |
 | `airways.json` | 15 | extraído | Aerovías con su secuencia de fixes |
-| `runways.json` | 4 | extraído | 17L/17R/35L/35R de SCEL |
+| `runways.json` | 4 | extraído | 17L/17R/35L/35R de SCEL. En Firestore, además, el umbral de cada sentido (N-13) |
 | `approaches.json` | 9 | transcrito | IAC por pista y requisito SIVIGATS |
 | `holdings.json` | 9 | transcrito | Esperas con nivel inferior/superior y MCL |
 | `performance.json` | 13 | transcrito | **Velocidad por nivel: el modelo de vuelo del sistema** |
 | `separation.json` | 11 | transcrito | Mínimas de espaciamiento en aproximación |
-| `radars.json` | 3 | transcrito | Vigilancia ATS (AIP Chile ENR 1.6-7) |
+| `radars.json` | 3 | transcrito | Vigilancia ATS (AIP Chile ENR 1.6-7). En Firestore, además, la posición de la antena (N-13) |
 | `units.json` | 10 | transcrito | Posiciones de control y frecuencias |
 | `tma.json` | — | transcrito | Altitud/nivel de transición, configuraciones |
 | `aircraft-types.json` | 18 | extraído | Rango de velocidad por tipo OACI. En Firestore, además, `category` (N-07) |
@@ -209,7 +231,7 @@ Unidades: NM, pies, nudos, minutos, grados decimales (negativo S/W).
 | `operators.json` | 25 | extraído | Prefijos de indicativo. En Firestore, además, `telephony` (N-15) |
 | `sample-flights.json` | 90 | extraído | Catálogo de vuelos comerciales para armar ejercicios |
 | `ssr.json` | 45 bloques | extraído | Pool de 360 códigos transpondedor, en bloques de 8 |
-| `aerodromes.json` | 32 | derivado | Códigos OACI de origen/destino, para elegir en el editor (no es de planilla, ver § Firestore) |
+| `aerodromes.json` | 32 | derivado | Códigos OACI de origen/destino, para elegir en el editor (no es de planilla, ver § Firestore). En Firestore, además, posición y variación (N-13) |
 | `flight-routes.json` | 89 | derivado | Indicativo→operador+ruta fija, separado del tipo de aeronave de ejemplo (ver § Firestore) |
 | `index.json` | — | — | Manifiesto |
 
