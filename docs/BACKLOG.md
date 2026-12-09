@@ -234,21 +234,29 @@ o la integridad de la base. Los de TOY, EL449, NEBEG7A y `tma` salieron en la re
 diciembre de 2026, hecha para el simulador radar (N-13). La lista completa de tramos sin secuencia y
 las distancias de EROLO8A y VENTANAS1D salieron al implementar N-04, también el 8 de diciembre.
 
+Quedan los que necesitan el dato del ATC:
+
 | Registro | Problema | Efecto |
 |---|---|---|
-| ASIMO7D, fix VULBI | Alt. mín 170 y Alt. máx 210; el valor esperado es 21000 / 24000 ft | El perfil se recorta a 210 ft |
-| Fixes DEP y TEGEB2 | Latitud positiva (33,40 y 33,20); en el hemisferio sur debe ser negativa | Ubicados en el hemisferio norte: un directo hacia ellos da una distancia errónea, y en el mapa (N-05) aparecerían fuera de Chile |
 | Fix DEP | Elevación 1,551 ft; probable error de unidades | Dato de elevación inválido |
 | Fixes DEP, TEGEB2 y D43AMB | Sin tipo ni alcance | El fix no cuenta como parte del TMA |
 | Fix VANIL | Sin tipo | Clasificación incompleta |
-| Tipo C295 | Nombre «FL250»; corresponde a «Airbus C295» | Nombre erróneo en Navegación y en /admin |
-| Tipo B789 | Estela «J» (súper), reservada al A388; el B787-9 es «H» | Estela errónea en Navegación; hoy no entra en el cálculo |
-| ANGOD6C, ANGOD8B, DOMINGO6, DONTI5B, DONTI6A, EROLO6E, GELUS6A, LINER5A, SABLA8, TABON6A, UMKAL7C y VENTANAS6 | El último tramo sin número de secuencia; en LINER5A, los dos últimos, y la cuenta empieza en 2 | Orden del tramo indefinido. Guardar cada uno desde /admin los numera según su orden (N-04) |
-| STAR EROLO8A, fix KADAK, y VENTANAS1D, fix TENUT | La distancia del tramo (44,02 y 16,15 NM) no coincide con lo que baja la distancia restante (44,1 y 16,3 NM) | La hora de paso sale del tramo y la posición de la distancia restante. /admin no deja guardar ese tramo hasta que coincidan (N-04) |
-| Fix TOY | Longitud −30,2763889, igual a su latitud, y elevación −71,47 ft: la longitud real (−71,4736) quedó en el campo de elevación | El VOR queda en el Atlántico: un directo hacia él da una distancia errónea, y en el mapa (N-05) aparecería fuera de Chile |
 | Fix EL449 | Sin tipo y con alcance «STAR», que no es un alcance válido | No cuenta como parte del TMA ni se clasifica como punto DME |
-| SID NEBEG7A | `configuration` nulo; sale de la 17L, que es SUR | No aparece en ninguna configuración |
-| Documento `tma/scel` | `aerodrome` dice «TMA SANTIAGO»; corresponde a «SCEL» | Un consumidor que busque el aeródromo del TMA por ese campo no lo encuentra |
+| STAR EROLO8A, fix KADAK, y VENTANAS1D, fix TENUT | La distancia del tramo (44,02 y 16,15 NM) no coincide con lo que baja la distancia restante (44,11 y 16,26 NM) | La hora de paso sale del tramo y la posición de la distancia restante. /admin no deja guardar ese tramo hasta que coincidan (N-04) |
+
+**Avance.** El 8 de diciembre de 2026, con confirmación del usuario y respaldo previo de cada
+documento, se corrigieron en Firestore los registros cuyo valor correcto estaba claro:
+
+- Latitud de DEP y TEGEB2 al hemisferio sur (−33,40488889 y −33,1955).
+- TOY: longitud −71,4736, que estaba en la elevación; la elevación queda vacía, sin dato.
+- ASIMO7D, fix VULBI: 21000 / 24000 ft.
+- Tipo C295: nombre «Airbus C295». Tipo B789: estela «H».
+- SID NEBEG7A: configuración SUR. `tma/scel`: `aerodrome` «SCEL».
+- Tramos numerados según su orden en ANGOD6C, ANGOD8B, DOMINGO6, DONTI5B, DONTI6A, EROLO6E,
+  GELUS6A, LINER5A, SABLA8, TABON6A, UMKAL7C y VENTANAS6.
+
+Después, `checkIntegrity` sobre Firestore da solo los dos fallos de EROLO8A y VENTANAS1D, y ningún
+procedimiento queda con tramos sin secuencia.
 
 **Criterios de aceptación.** Todos los registros de la tabla corregidos y verificados en Navegación,
 y una nueva auditoría (skill `firestore-auditoria`) sin campos obligatorios vacíos en `fixes` ni en
