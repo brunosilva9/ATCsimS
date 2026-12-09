@@ -34,6 +34,34 @@ export interface IntegrityDataset {
   readonly separation: readonly SeparationMinimum[];
 }
 
+/**
+ * Cuanto puede diferir la distancia de un tramo de STAR de la baja de la distancia restante: la
+ * restante va redondeada a 0,1 NM y el tramo a veces trae dos decimales (29,31 frente a 29,3).
+ */
+export const STAR_LEG_TOLERANCE_NM = 0.05;
+
+/**
+ * En una STAR la distancia del tramo es la baja de la distancia restante entre un fix y el
+ * anterior. El motor usa las dos (la hora de paso sale del tramo y la posicion de la restante),
+ * asi que si no coinciden calcula con datos distintos (N-04).
+ */
+function starLegIssues(p: Procedure): string[] {
+  if (p.type !== 'STAR') return [];
+  const issues: string[] = [];
+  for (let i = 1; i < p.legs.length; i++) {
+    const leg = p.legs[i]!;
+    const before = p.legs[i - 1]!.distToEndNm;
+    if (before === null || leg.distToEndNm === null) continue;
+    const drop = Math.round((before - leg.distToEndNm) * 100) / 100;
+    if (leg.legDistNm === null) {
+      issues.push(`STAR ${p.ident}: el tramo a ${leg.fix} no tiene distancia y la distancia restante baja ${drop} NM`);
+    } else if (Math.abs(leg.legDistNm - drop) > STAR_LEG_TOLERANCE_NM + 1e-9) {
+      issues.push(`STAR ${p.ident}: el tramo a ${leg.fix} mide ${leg.legDistNm} NM y la distancia restante baja ${drop} NM`);
+    }
+  }
+  return issues;
+}
+
 export function checkIntegrity(dataset: IntegrityDataset): readonly IntegrityIssue[] {
   const issues: IntegrityIssue[] = [];
   const fail = (message: string) => issues.push({ level: 'fail', message });
@@ -90,6 +118,11 @@ export function checkIntegrity(dataset: IntegrityDataset): readonly IntegrityIss
         `${p.type} ${p.ident}: la distancia restante del ultimo fix (${last.fix}) es ${lastDist}, deberia ser 0`
       );
     }
+  }
+
+  // 3b. La distancia de cada tramo de STAR coincide con la baja de la distancia restante
+  for (const p of dataset.procedures) {
+    for (const message of starLegIssues(p)) fail(message);
   }
 
   // 4. Holdings con nivel inferior por encima del superior

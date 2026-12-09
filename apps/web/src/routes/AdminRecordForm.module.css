@@ -156,3 +156,35 @@
   margin: 6px 0 0;
   padding-left: 18px;
 }
+
+/* El numero de orden de un tramo: lo pone la posicion de la fila, no se edita (N-04). */
+.sequence {
+  display: inline-block;
+  min-width: 2ch;
+  font-family: var(--font-data);
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted);
+}
+
+.rowActions {
+  white-space: nowrap;
+}
+
+/* Subir y bajar un tramo: el orden de las filas es la secuencia. */
+.move {
+  font: inherit;
+  padding: 2px 6px;
+  color: var(--text-muted);
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+.move:hover:not(:disabled) {
+  color: var(--accent);
+}
+
+.move:disabled {
+  cursor: default;
+  opacity: 0.35;
+}

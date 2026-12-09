@@ -15,8 +15,8 @@ import type { IntegrityIssue } from '@brunosilva9/atcsims-core';
 
 import { db } from '../lib/firebase.js';
 import { useNavdataStore } from '../state/navdata.js';
-import type { CollectionSchema, FieldSchema } from './AdminSchema.js';
-import { computeDocId, formatUpdatedAt, omitEmptyOptionals } from './AdminSchema.js';
+import type { CollectionSchema, FieldSchema, NestedArrayFieldSchema } from './AdminSchema.js';
+import { computeDocId, fieldProblems, formatUpdatedAt, numberRows, prepareRecord, wrapNestedArrays } from './AdminSchema.js';
 import { datasetFrom, datasetWithEdit, isIntegritySlot } from './AdminValidation.js';
 import shared from './shared.module.css';
 import styles from './AdminRecordForm.module.css';
@@ -83,6 +83,9 @@ function FieldEditor({
       const options = (field as Extract<FieldSchema, { type: 'select' }>).options;
       // separation.withDepartures es boolean|null, representado como texto en el <select>.
       const current = value === null || value === undefined ? '' : String(value);
+      // Un valor vacio o fuera de la lista se muestra tal cual: sin esto el <select> enseña la
+      // primera opcion y parece cargado aunque se vaya a guardar el null (N-04).
+      const shown = options.includes(current) ? options : [current, ...options];
       return (
         <select
           className={styles.input}
@@ -95,9 +98,9 @@ function FieldEditor({
             onChange(raw);
           }}
         >
-          {options.map((o) => (
-            <option key={o} value={o}>
-              {o === '' ? '— (sin dato)' : o === 'true' ? 'Sí' : o === 'false' ? 'No' : o}
+          {shown.map((o) => (
+            <option key={o} value={o} disabled={!options.includes(o)}>
+              {o === '' ? '— (sin dato)' : o === 'true' ? 'Sí' : o === 'false' ? 'No' : options.includes(o) ? o : `${o} (no válido)`}
             </option>
           ))}
         </select>
@@ -160,18 +163,26 @@ function FieldEditor({
     }
 
     case 'nestedArray': {
-      const itemFields = (field as Extract<FieldSchema, { type: 'nestedArray' }>).itemFields;
+      const { itemFields, sequenceKey } = field as NestedArrayFieldSchema;
       const rows = Array.isArray(value) ? (value as Draft[]) : [];
+      // Con `sequenceKey` el orden es el de las filas: cada cambio las vuelve a numerar.
+      const commit = (next: Draft[]) => onChange(sequenceKey === undefined ? next : numberRows(next, sequenceKey));
       const patchRow = (i: number, key: string, v: unknown) => {
-        const next = rows.map((row, idx) => (idx === i ? { ...row, [key]: v } : row));
-        onChange(next);
+        commit(rows.map((row, idx) => (idx === i ? { ...row, [key]: v } : row)));
       };
       const addRow = () => {
         const blank: Draft = {};
         for (const f of itemFields) blank[f.key] = f.type === 'boolean' ? false : null;
-        onChange([...rows, blank]);
+        commit([...rows, blank]);
       };
-      const removeRow = (i: number) => onChange(rows.filter((_, idx) => idx !== i));
+      const removeRow = (i: number) => commit(rows.filter((_, idx) => idx !== i));
+      const moveRow = (i: number, to: number) => {
+        const next = [...rows];
+        const [row] = next.splice(i, 1);
+        if (row === undefined) return;
+        next.splice(to, 0, row);
+        commit(next);
+      };
 
       return (
         <div className={styles.nested}>
@@ -190,11 +201,37 @@ function FieldEditor({
                   <tr key={i}>
                     {itemFields.map((f) => (
                       <td key={f.key}>
-                        <FieldEditor field={f} value={row[f.key]} onChange={(v) => patchRow(i, f.key, v)} />
+                        {f.key === sequenceKey ? (
+                          <span className={styles.sequence}>{i + 1}</span>
+                        ) : (
+                          <FieldEditor field={f} value={row[f.key]} onChange={(v) => patchRow(i, f.key, v)} />
+                        )}
                       </td>
                     ))}
-                    <td>
-                      <button type="button" className={styles.remove} onClick={() => removeRow(i)}>
+                    <td className={styles.rowActions}>
+                      {sequenceKey !== undefined ? (
+                        <>
+                          <button
+                            type="button"
+                            className={styles.move}
+                            aria-label={`Subir la fila ${i + 1}`}
+                            disabled={i === 0}
+                            onClick={() => moveRow(i, i - 1)}
+                          >
+                            ↑
+                          </button>
+                          <button
+                            type="button"
+                            className={styles.move}
+                            aria-label={`Bajar la fila ${i + 1}`}
+                            disabled={i === rows.length - 1}
+                            onClick={() => moveRow(i, i + 1)}
+                          >
+                            ↓
+                          </button>
+                        </>
+                      ) : null}
+                      <button type="button" className={styles.remove} aria-label={`Quitar la fila ${i + 1}`} onClick={() => removeRow(i)}>
                         ✕
                       </button>
                     </td>
@@ -243,9 +280,18 @@ export function AdminRecordForm({ schema, initial, onClose }: AdminRecordFormPro
 
     const originalId = initial !== null ? computeDocId(schema, initial) : null;
 
-    // Lo que de verdad se escribe: sin los campos opcionales vacios (ver omitEmptyOptionals).
-    // La validacion mira este mismo registro, no el borrador con sus null.
-    const clean = omitEmptyOptionals(schema.fields, draft);
+    // Lo que de verdad se escribe (ver prepareRecord): tramos numerados, sin los opcionales
+    // vacios y con la distancia de los tramos de STAR que no la tenian. La validacion mira este
+    // mismo registro, no el borrador con sus null.
+    const clean = prepareRecord(schema, draft);
+
+    const problems = fieldProblems(schema.fields, clean);
+    if (problems.length > 0) {
+      setBlocking([]);
+      setWarnings([]);
+      setError(`No se puede guardar: ${problems.join('; ')}.`);
+      return;
+    }
 
     if (isIntegritySlot(schema.collection)) {
       const navdata = useNavdataStore.getState();
@@ -265,7 +311,7 @@ export function AdminRecordForm({ schema, initial, onClose }: AdminRecordFormPro
 
     // Se sella al guardar, no al abrir el formulario: si se cancela la edicion no cuenta como
     // modificacion.
-    const toSave = { ...clean, updatedAt: Date.now() };
+    const toSave = { ...wrapNestedArrays(schema.fields, clean), updatedAt: Date.now() };
 
     setSaving(true);
     try {

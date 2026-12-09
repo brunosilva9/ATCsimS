@@ -32,6 +32,12 @@ export interface FieldSchemaBase {
   readonly optional?: boolean;
   /** Solo stringArray: cada línea se guarda como number en vez de string (ej. frequencies). */
   readonly numericArray?: boolean;
+  /**
+   * No se puede guardar vacio, y si es una lista, solo con una de sus opciones (N-04). Sin esto
+   * quedaron en Firestore fixes sin tipo ni alcance: el <select> mostraba la primera opcion
+   * aunque el valor fuera null, y se guardaba el null.
+   */
+  readonly required?: boolean;
 }
 
 export interface SelectFieldSchema extends FieldSchemaBase {
@@ -42,6 +48,11 @@ export interface SelectFieldSchema extends FieldSchemaBase {
 export interface NestedArrayFieldSchema extends FieldSchemaBase {
   readonly type: 'nestedArray';
   readonly itemFields: readonly FieldSchema[];
+  /**
+   * Campo de cada fila que numera su orden (el `seq` de un tramo). No se escribe a mano: es la
+   * posicion de la fila, 1, 2, 3… (N-04). Las filas se reordenan con los botones del formulario.
+   */
+  readonly sequenceKey?: string;
 }
 
 export type FieldSchema = FieldSchemaBase | SelectFieldSchema | NestedArrayFieldSchema;
@@ -157,6 +168,125 @@ export function omitEmptyOptionals(
   return out;
 }
 
+// ------------------------------------------------------------------ antes de guardar (N-04)
+
+/** Numera las filas de cada nestedArray con `sequenceKey` segun su posicion. */
+export function renumberSequences(
+  fields: readonly FieldSchema[],
+  record: Record<string, unknown>
+): Record<string, unknown> {
+  const out: Record<string, unknown> = { ...record };
+  for (const field of fields) {
+    if (field.type !== 'nestedArray') continue;
+    const { sequenceKey } = field as NestedArrayFieldSchema;
+    const rows = out[field.key];
+    if (sequenceKey === undefined || !Array.isArray(rows)) continue;
+    out[field.key] = numberRows(rows as Record<string, unknown>[], sequenceKey);
+  }
+  return out;
+}
+
+/** Las filas con su numero de orden, empezando en 1. */
+export function numberRows(
+  rows: readonly Record<string, unknown>[],
+  sequenceKey: string
+): Record<string, unknown>[] {
+  return rows.map((row, i) => ({ ...row, [sequenceKey]: i + 1 }));
+}
+
+const isBlank = (value: unknown) => value === null || value === undefined || value === '';
+
+/**
+ * Lo que impide guardar: un campo obligatorio vacio o con un valor fuera de sus opciones,
+ * tambien en cada fila de una tabla. Devuelve un texto por problema, con la etiqueta del campo.
+ */
+export function fieldProblems(
+  fields: readonly FieldSchema[],
+  record: Record<string, unknown>,
+  prefix = ''
+): string[] {
+  const problems: string[] = [];
+  for (const field of fields) {
+    const value = record[field.key];
+    if (field.required === true) {
+      if (isBlank(value)) problems.push(`${prefix}${field.label}: falta el dato`);
+      else if (field.type === 'select') {
+        const { options } = field as SelectFieldSchema;
+        if (!options.includes(String(value))) {
+          problems.push(`${prefix}${field.label}: «${String(value)}» no es una opción válida (${options.join(', ')})`);
+        }
+      }
+    }
+    if (field.type === 'nestedArray' && Array.isArray(value)) {
+      const { itemFields } = field as NestedArrayFieldSchema;
+      value.forEach((row: unknown, i) => {
+        if (row !== null && typeof row === 'object') {
+          problems.push(...fieldProblems(itemFields, row as Record<string, unknown>, `${field.label}, fila ${i + 1}, `));
+        }
+      });
+    }
+  }
+  return problems;
+}
+
+/**
+ * En una STAR, el tramo sin distancia la toma de la baja de la distancia restante, como al
+ * importar. Uno que ya tiene distancia no se toca aunque no coincida: lo rechaza la revision
+ * de integridad (`starLegIssues` en core), para no pisar en silencio un dato cargado a mano.
+ */
+export function fillStarLegDistances(record: Record<string, unknown>): Record<string, unknown> {
+  if (record['type'] !== 'STAR' || !Array.isArray(record['legs'])) return record;
+  const legs = record['legs'] as Record<string, unknown>[];
+  return {
+    ...record,
+    legs: legs.map((leg, i) => {
+      const before = legs[i - 1]?.['distToEndNm'];
+      const after = leg['distToEndNm'];
+      if (i === 0 || !isBlank(leg['legDistNm']) || typeof before !== 'number' || typeof after !== 'number') return leg;
+      return { ...leg, legDistNm: Math.round((before - after) * 10) / 10 };
+    }),
+  };
+}
+
+/**
+ * Firestore no admite un arreglo dentro de otro (los `segments` de una aerovia): cada tramo se
+ * guarda como `{ values: [...] }`, igual que lo sube tools/upload-firestore.js. Sin esto, guardar
+ * desde /admin una aerovia partida fallaba (N-04).
+ */
+export function wrapNestedArrays(
+  fields: readonly FieldSchema[],
+  record: Record<string, unknown>
+): Record<string, unknown> {
+  const out: Record<string, unknown> = { ...record };
+  for (const field of fields) {
+    const value = out[field.key];
+    if (field.type === 'segments' && Array.isArray(value)) {
+      out[field.key] = value.map((segment: unknown) => (Array.isArray(segment) ? { values: segment } : segment));
+    }
+  }
+  return out;
+}
+
+/** Deshace el `{ values: [...] }` de `wrapNestedArrays` y de upload-firestore.js al leer. */
+export function unwrapNestedArrays(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(unwrapNestedArrays);
+  if (value !== null && typeof value === 'object' && 'values' in (value as Record<string, unknown>)) {
+    const values = (value as { values: unknown }).values;
+    if (Array.isArray(values)) return values.map(unwrapNestedArrays);
+  }
+  return value;
+}
+
+/**
+ * El registro como se valida y se guarda: tramos numerados, sin opcionales vacios y, en una
+ * STAR, con la distancia de los tramos que no la tenian. Falta solo envolver los arreglos
+ * anidados (`wrapNestedArrays`), que se hace al escribir en Firestore.
+ */
+export function prepareRecord(schema: CollectionSchema, draft: Record<string, unknown>): Record<string, unknown> {
+  const clean = omitEmptyOptionals(schema.fields, renumberSequences(schema.fields, draft));
+  return schema.collection === 'procedures' ? fillStarLegDistances(clean) : clean;
+}
+
 const nm = (key: string, label: string, opts: Partial<FieldSchemaBase> = {}): FieldSchema => ({
   key,
   label,
@@ -200,7 +330,7 @@ export const ADMIN_SCHEMAS: readonly CollectionSchema[] = [
       usedFor:
         'Las coordenadas miden la distancia de un directo: sin ellas, el directo se rechaza. El alcance TMA marca dónde rige la separación radar en la detección de conflictos. Elevación, MEA y MCL solo se consultan en Navegación.',
       onEdit:
-        'Un cambio de coordenadas o de alcance se aplica a los ejercicios al abrirlos. No se puede guardar un designador que deje sin fix a un procedimiento, una aerovía o una espera.',
+        'Un cambio de coordenadas o de alcance se aplica a los ejercicios al abrirlos. Tipo y alcance son obligatorios. No se puede guardar un designador que deje sin fix a un procedimiento, una aerovía o una espera.',
       relations: [
         { collection: 'procedures', how: 'Cada tramo nombra un fix por su designador.' },
         { collection: 'airways', how: 'La secuencia de cada aerovía.' },
@@ -213,11 +343,11 @@ export const ADMIN_SCHEMAS: readonly CollectionSchema[] = [
     fields: [
       tx('ident', 'Ident'),
       tx('name', 'Nombre'),
-      sel('type', 'Tipo', ['WAYPOINT', 'VOR', 'NDB', 'DME_FIX', 'ALTITUDE_POINT']),
+      sel('type', 'Tipo', ['WAYPOINT', 'VOR', 'NDB', 'DME_FIX', 'ALTITUDE_POINT'], { required: true }),
       nm('lat', 'Latitud', { nullable: true }),
       nm('lon', 'Longitud', { nullable: true }),
       nm('elevationFt', 'Elevación (ft)', { nullable: true }),
-      tx('scope', 'Alcance'),
+      sel('scope', 'Alcance', ['TMA', 'ENR'], { required: true }),
       nm('meaFt', 'MEA (ft)', { nullable: true }),
       nm('mclFt', 'MCL (ft)', { nullable: true }),
       bo('_inferred', 'Inferido (no estaba en la base)'),
@@ -233,7 +363,7 @@ export const ADMIN_SCHEMAS: readonly CollectionSchema[] = [
       usedFor:
         'Es la base de las horas de paso: hora de entrada + distancia del tramo ÷ GS. Las restricciones de altitud fijan el perfil de descenso de las STAR. Las aerovías de entrada le indican al generador por qué STAR llega el tráfico de cada origen.',
       onEdit:
-        'Cambia las horas y los niveles de todos los vuelos que usan el procedimiento. Un tramo sin distancia deja el procedimiento fuera del cálculo, y no se puede guardar un tramo con un fix que no existe.',
+        'Cambia las horas y los niveles de todos los vuelos que usan el procedimiento. Un tramo sin distancia deja el procedimiento fuera del cálculo, y no se puede guardar un tramo con un fix que no existe. La secuencia de los tramos es su orden en la tabla. En una STAR, la distancia de cada tramo tiene que coincidir con lo que baja la distancia restante; si se deja vacía, se calcula al guardar.',
       relations: [
         { collection: 'fixes', how: 'Cada tramo nombra un fix.' },
         { collection: 'performance', how: 'La GS cuando el tramo no trae GS de planilla, y los techos de descenso por fix.' },
@@ -244,12 +374,12 @@ export const ADMIN_SCHEMAS: readonly CollectionSchema[] = [
     docId: { kind: 'field', field: 'ident' },
     fields: [
       tx('ident', 'Ident'),
-      sel('type', 'Tipo', ['STAR', 'SID']),
-      tx('runway', 'Pista'),
-      sel('configuration', 'Configuración', ['NORTE', 'SUR']),
+      sel('type', 'Tipo', ['STAR', 'SID'], { required: true }),
+      tx('runway', 'Pista', { required: true }),
+      sel('configuration', 'Configuración', ['NORTE', 'SUR'], { required: true }),
       bo('requiresSivigats', 'Requiere SIVIGATS'),
       tx('entryFix', 'Fix de entrada', { nullable: true }),
-      tx('exitFix', 'Fix de salida'),
+      tx('exitFix', 'Fix de salida', { required: true }),
       nm('totalDistNm', 'Distancia total (NM)', { nullable: true }),
       nm('sourceTotalTimeMin', 'Tiempo de la planilla (min)', { nullable: true, optional: true }),
       sa('entryAirways', 'Aerovías de entrada', { nullable: true, optional: true }),
@@ -258,9 +388,10 @@ export const ADMIN_SCHEMAS: readonly CollectionSchema[] = [
         key: 'legs',
         label: 'Tramos',
         type: 'nestedArray',
+        sequenceKey: 'seq',
         itemFields: [
           nm('seq', 'Seq'),
-          tx('fix', 'Fix'),
+          tx('fix', 'Fix', { required: true }),
           nm('distToEndNm', 'Dist. restante (NM)', { nullable: true }),
           nm('legDistNm', 'Dist. del tramo (NM)', { nullable: true }),
           nm('distFromOriginNm', 'Dist. desde origen (NM)', { nullable: true }),

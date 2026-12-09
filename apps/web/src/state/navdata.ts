@@ -30,7 +30,7 @@ import { EXCLUDED_AIRWAYS, EXCLUDED_FIXES, EXCLUDED_PROCEDURES } from '@brunosil
 import type { SampleFlight } from '@brunosilva9/atcsims-navdata';
 
 import { db } from '../lib/firebase.js';
-import { omitEmptyOptionals, schemaFor } from '../routes/AdminSchema.js';
+import { omitEmptyOptionals, schemaFor, unwrapNestedArrays } from '../routes/AdminSchema.js';
 
 // ------------------------------------------------------- formas sin tipo propio en @brunosilva9/atcsims-core
 // Estos 7 archivos no los usa el motor de calculo, asi que nunca necesitaron un tipo en el
@@ -125,16 +125,6 @@ async function fetchCollection<T>(name: string): Promise<T[]> {
     const { _meta, ...rest } = d.data() as Record<string, unknown>;
     return (schema ? omitEmptyOptionals(schema.fields, rest) : rest) as T;
   });
-}
-
-/** Deshace el `{ values: [...] }` con que upload-firestore.js envuelve un array-de-arrays. */
-function unwrapNestedArrays(value: unknown): unknown {
-  if (Array.isArray(value)) return value.map(unwrapNestedArrays);
-  if (value !== null && typeof value === 'object' && 'values' in (value as Record<string, unknown>)) {
-    const values = (value as { values: unknown }).values;
-    if (Array.isArray(values)) return values.map(unwrapNestedArrays);
-  }
-  return value;
 }
 
 function unwrapAirway(a: Airway): Airway {

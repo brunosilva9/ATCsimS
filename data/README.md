@@ -79,7 +79,8 @@ JSON, sin subcolecciones) y el id del documento tomado de la clave natural de ca
 **Única excepción:** Firestore no acepta un array que contenga otro array directo, así que
 `airways.segments` (las 3 aerovías partidas en dos filas de la planilla: `UQ802`/`UQ803`/`UT200`)
 sube cada tramo envuelto como `{ values: [...] }` en vez de `string[][]` — ver
-`sanitizeForFirestore` en `tools/upload-firestore.js`.
+`sanitizeForFirestore` en `tools/upload-firestore.js`. `/admin` guarda igual (`wrapNestedArrays`
+en `apps/web/src/routes/AdminSchema.ts`) y la app lo deshace al leer.
 
 | Colección | Doc ID | Colección | Doc ID |
 |---|---|---|---|

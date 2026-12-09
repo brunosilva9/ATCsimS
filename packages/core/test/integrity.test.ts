@@ -77,6 +77,27 @@ describe('checkIntegrity', () => {
     expect(issues.some((i) => i.level === 'fail' && i.message.includes('no decrece'))).toBe(true);
   });
 
+  it('detecta un tramo de STAR que no coincide con la baja de la distancia restante (N-04)', () => {
+    const dataset = baseDataset();
+    const star = dataset.procedures[0]!;
+    const withLeg = (legDistNm: number | null): Procedure => ({
+      ...star,
+      legs: star.legs.map((l) => (l.fix === 'BBB' ? { ...l, legDistNm } : l)),
+    });
+    const fails = (p: Procedure) => checkIntegrity({ ...dataset, procedures: [p] }).filter((i) => i.level === 'fail');
+
+    expect(fails(withLeg(12))).toEqual([
+      { level: 'fail', message: 'STAR TEST1: el tramo a BBB mide 12 NM y la distancia restante baja 10 NM' },
+    ]);
+    expect(fails(withLeg(null)).map((i) => i.message)).toEqual([
+      'STAR TEST1: el tramo a BBB no tiene distancia y la distancia restante baja 10 NM',
+    ]);
+    // El redondeo de la distancia restante a 0,1 NM no cuenta: 10,04 frente a 10.
+    expect(fails(withLeg(10.04))).toEqual([]);
+    // En una SID el dato es el tramo y la restante se edita aparte: no se compara.
+    expect(fails({ ...withLeg(12), type: 'SID' })).toEqual([]);
+  });
+
   it('detecta un holding con el nivel inferior por encima del superior', () => {
     const dataset = baseDataset();
     const bad: HoldingPattern = { fix: 'CCC', lowerLevelFt: 15000, upperLevelFt: 10000, mclFt: null, note: null };

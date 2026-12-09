@@ -231,7 +231,8 @@ la SID hacia su punto de salida.
 
 **Contexto.** En la revisión de noviembre de 2026 se detectaron registros que afectan el cálculo
 o la integridad de la base. Los de TOY, EL449, NEBEG7A y `tma` salieron en la revisión del 8 de
-diciembre de 2026, hecha para el simulador radar (N-13).
+diciembre de 2026, hecha para el simulador radar (N-13). La lista completa de tramos sin secuencia y
+las distancias de EROLO8A y VENTANAS1D salieron al implementar N-04, también el 8 de diciembre.
 
 | Registro | Problema | Efecto |
 |---|---|---|
@@ -242,7 +243,8 @@ diciembre de 2026, hecha para el simulador radar (N-13).
 | Fix VANIL | Sin tipo | Clasificación incompleta |
 | Tipo C295 | Nombre «FL250»; corresponde a «Airbus C295» | Nombre erróneo en Navegación y en /admin |
 | Tipo B789 | Estela «J» (súper), reservada al A388; el B787-9 es «H» | Estela errónea en Navegación; hoy no entra en el cálculo |
-| DONTI5B, fix DONTI, y EROLO6E, fix TEGEB | Sin número de secuencia | Orden del tramo indefinido |
+| ANGOD6C, ANGOD8B, DOMINGO6, DONTI5B, DONTI6A, EROLO6E, GELUS6A, LINER5A, SABLA8, TABON6A, UMKAL7C y VENTANAS6 | El último tramo sin número de secuencia; en LINER5A, los dos últimos, y la cuenta empieza en 2 | Orden del tramo indefinido. Guardar cada uno desde /admin los numera según su orden (N-04) |
+| STAR EROLO8A, fix KADAK, y VENTANAS1D, fix TENUT | La distancia del tramo (44,02 y 16,15 NM) no coincide con lo que baja la distancia restante (44,1 y 16,3 NM) | La hora de paso sale del tramo y la posición de la distancia restante. /admin no deja guardar ese tramo hasta que coincidan (N-04) |
 | Fix TOY | Longitud −30,2763889, igual a su latitud, y elevación −71,47 ft: la longitud real (−71,4736) quedó en el campo de elevación | El VOR queda en el Atlántico: un directo hacia él da una distancia errónea, y en el mapa (N-05) aparecería fuera de Chile |
 | Fix EL449 | Sin tipo y con alcance «STAR», que no es un alcance válido | No cuenta como parte del TMA ni se clasifica como punto DME |
 | SID NEBEG7A | `configuration` nulo; sale de la 17L, que es SUR | No aparece en ninguna configuración |
@@ -251,24 +253,6 @@ diciembre de 2026, hecha para el simulador radar (N-13).
 **Criterios de aceptación.** Todos los registros de la tabla corregidos y verificados en Navegación,
 y una nueva auditoría (skill `firestore-auditoria`) sin campos obligatorios vacíos en `fixes` ni en
 `procedures`.
-
-### N-04 · Consistencia de los datos editados desde /admin
-
-**Contexto.** Si Firestore pasa a ser la única fuente (N-01), `/admin` debe impedir que se guarden
-datos inconsistentes. Hoy hay cuatro brechas conocidas.
-
-**Alcance.**
-
-1. En una STAR, la distancia del tramo se deriva de la distancia restante al importar, pero no al
-   editar: un cambio en una deja la otra desactualizada. Derivarla al guardar, o validar que
-   ambas coincidan.
-2. Validar los campos obligatorios: hoy se pueden guardar fixes sin tipo ni alcance.
-3. Numerar la secuencia de los tramos según su orden, en lugar de pedirla a mano.
-4. Verificar la edición de aerovías con segmentos: Firestore no admite arreglos anidados y el
-   formulario no los envuelve, por lo que probablemente falla al guardar.
-
-**Criterios de aceptación.** Ninguno de los cuatro casos puede producir un registro inconsistente;
-cada uno con su prueba.
 
 ### N-05 (M-01) · Mapa de aerovías, comenzando por Chile
 

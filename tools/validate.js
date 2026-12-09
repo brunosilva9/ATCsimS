@@ -74,6 +74,23 @@ for (const p of procedures) {
   }
 }
 
+// 3b. En una STAR la distancia del tramo es la baja de la distancia restante (mismo chequeo que
+// starLegIssues en packages/core/src/integrity.ts, con la misma tolerancia de redondeo)
+for (const p of procedures) {
+  if (p.type !== 'STAR') continue;
+  for (let i = 1; i < p.legs.length; i++) {
+    const leg = p.legs[i];
+    const before = p.legs[i - 1].distToEndNm;
+    if (before === null || leg.distToEndNm === null) continue;
+    const drop = Math.round((before - leg.distToEndNm) * 100) / 100;
+    if (leg.legDistNm === null) {
+      fail(`STAR ${p.ident}: el tramo a ${leg.fix} no tiene distancia y la distancia restante baja ${drop} NM`);
+    } else if (Math.abs(leg.legDistNm - drop) > 0.05 + 1e-9) {
+      fail(`STAR ${p.ident}: el tramo a ${leg.fix} mide ${leg.legDistNm} NM y la distancia restante baja ${drop} NM`);
+    }
+  }
+}
+
 // 4. Coherencia interna del perfil de velocidad derivado de la planilla
 for (const p of procedures) {
   for (const leg of p.legs) {
