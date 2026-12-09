@@ -345,24 +345,6 @@ integridad (`core` y `tools/validate.js`) rechaza un punto DME con datos a media
 inexistente, y avisa si la posición guardada se aleja más de 0,5 NM de la calculada. Falta cargar
 los datos (puntos 1 a 5).
 
-### N-14 · Tipos de la base en `core`
-
-**Contexto.** `@brunosilva9/atcsims-core` 0.1.0 no exporta tipos para `radars`, `aerodromes`,
-`operators`, `units`, `approaches` ni el documento `tma`: solo existen en
-`apps/web/src/state/navdata.ts`. El simulador radar los necesita para leer la base sin
-redefinirlos, y una copia propia se desalinearía con cada campo nuevo.
-
-**Alcance.**
-
-1. Mover esos tipos a `core`, con los campos nuevos de N-13 y N-15.
-2. Importarlos en `apps/web` desde `core`.
-3. Publicar una versión de los paquetes (`npm run release:packages`).
-
-**Criterios de aceptación.** `apps/web` y el simulador radar importan los mismos tipos desde
-`core`, y `typecheck` pasa en los dos repositorios.
-
-**Depende de.** N-13, para no publicar dos veces.
-
 ### N-15 · Designador radiotelefónico de los operadores
 
 **Contexto.** La voz del simulador radar dice el indicativo de cada vuelo. Sin el designador
