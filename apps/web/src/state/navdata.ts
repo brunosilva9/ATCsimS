@@ -9,121 +9,40 @@
  *
  * `packages/navdata` no se toca: sigue siendo el import estatico de los JSON, y lo siguen usando
  * los tests y las herramientas, que no tienen por que depender de un proyecto de Firebase real.
+ *
+ * Todos los tipos de la base estan en `core`, tambien los de colecciones que el motor no calcula
+ * (N-14): el simulador radar lee la misma base con los mismos tipos.
  */
 
 import { collection, doc, getDoc, getDocs } from 'firebase/firestore';
 import { create } from 'zustand';
 
 import type {
+  Aerodrome,
   AircraftType,
   Airway,
+  Approach,
   CategoryPerformanceLevel,
+  ControlUnit,
   Coordinates,
+  FleetEntry,
   Fix,
+  FlightRoute,
   HoldingPattern,
+  Operator,
   PerformanceTable,
   Procedure,
+  Radar,
   Runway,
   SeparationMinimum,
+  SsrBlock,
+  Tma,
 } from '@brunosilva9/atcsims-core';
 import { EXCLUDED_AIRWAYS, EXCLUDED_FIXES, EXCLUDED_PROCEDURES } from '@brunosilva9/atcsims-navdata';
 import type { SampleFlight } from '@brunosilva9/atcsims-navdata';
 
 import { db } from '../lib/firebase.js';
 import { omitEmptyOptionals, renameLegacyFields, schemaFor, unwrapNestedArrays } from '../routes/AdminSchema.js';
-
-// ------------------------------------------------------- formas sin tipo propio en @brunosilva9/atcsims-core
-// Estos 7 archivos no los usa el motor de calculo, asi que nunca necesitaron un tipo en el
-// dominio — pero el panel de administracion si necesita saber su forma para poder editarlos.
-
-export interface Approach {
-  readonly code: string;
-  readonly type: string;
-  readonly runway: string;
-  readonly requiresSivigats: boolean;
-  readonly iaf: string | null;
-  readonly daMdaFt: number | null;
-  readonly note: string | null;
-}
-
-export interface FleetEntry {
-  readonly registration: string;
-  readonly icaoType: string;
-  readonly isCallsign: boolean;
-}
-
-export interface Operator {
-  readonly icaoPrefix: string;
-  readonly name: string;
-  readonly country: string | null;
-  /**
-   * Designador radiotelefónico del Doc 8585 de OACI («LAN», «SKY»), con que se dice el indicativo
-   * por radio (N-15). Lo usa la voz del simulador radar; ATCsimS solo lo edita. Ausente = sin
-   * cargar: no hay planilla que lo traiga.
-   */
-  readonly telephony?: string;
-}
-
-export interface SsrBlock {
-  readonly base: string;
-  readonly series: string;
-  readonly codes: readonly string[];
-}
-
-export interface Unit {
-  readonly id: string;
-  readonly name: string;
-  readonly frequencies: readonly number[];
-  readonly _review?: string;
-}
-
-export interface Radar {
-  readonly equipment: string;
-  readonly type: string;
-  readonly rangeNm: number;
-  /** Vueltas por minuto. En Firestore se llamaba `rpn`; se renombra al leer (N-13). */
-  readonly rpm: number;
-  readonly unit: string;
-  /** Posicion y elevacion de la antena (N-13). Las lee el simulador radar: sin ellas no hay blancos. */
-  readonly lat?: number;
-  readonly lon?: number;
-  readonly elevationFt?: number;
-}
-
-export interface Tma {
-  readonly aerodrome: string;
-  readonly name: string;
-  readonly transitionAltitudeFt: number;
-  readonly transitionLevel: string;
-  readonly configurations: readonly string[];
-  readonly runwaysByConfiguration: Readonly<Record<string, readonly string[]>>;
-  readonly _review?: string;
-  readonly _reviewTransitionLevel?: string;
-}
-
-/** No sale de ninguna planilla: los codigos OACI de origen/destino de los vuelos de ejemplo. */
-export interface Aerodrome {
-  readonly icao: string;
-  readonly name: string | null;
-  /** Posicion y elevacion (N-13, PLAN_MAPA.md §6). Ausentes mientras no se carguen. */
-  readonly lat?: number;
-  readonly lon?: number;
-  readonly elevationFt?: number;
-  /** Grados, positiva al este (N-13). El simulador radar usa la de SCEL. */
-  readonly magneticVariationDeg?: number;
-}
-
-/**
- * La identidad FIJA de un indicativo comercial (operador+ruta) — separada de sampleFlights, que
- * es solo el tipo de aeronave de ejemplo. Ver AdminSchema.ts y data/README.md.
- */
-export interface FlightRoute {
-  readonly callsign: string;
-  readonly operator: string;
-  readonly adep: string;
-  readonly ades: string;
-  readonly category: 'comercial' | 'privado';
-}
 
 // ------------------------------------------------------------------------- lectura de Firestore
 
@@ -176,7 +95,7 @@ export interface NavdataState {
   readonly ssrCodes: readonly string[];
   /** Los bloques crudos, para el panel de administracion — ssrCodes ya viene aplanado. */
   readonly ssrBlocks: readonly SsrBlock[];
-  readonly units: readonly Unit[];
+  readonly units: readonly ControlUnit[];
   readonly radars: readonly Radar[];
   readonly tma: Tma | null;
   readonly aerodromes: readonly Aerodrome[];
@@ -289,7 +208,7 @@ export const useNavdataStore = create<NavdataState>((set, get) => ({
         fetchCollection<Operator>('operators'),
         fetchCollection<SampleFlight>('sampleFlights'),
         fetchCollection<SsrBlock>('ssrBlocks'),
-        fetchCollection<Unit>('units'),
+        fetchCollection<ControlUnit>('units'),
         fetchCollection<Radar>('radars'),
         getDoc(doc(db, 'tma', 'scel')),
         fetchCollection<Aerodrome>('aerodromes'),

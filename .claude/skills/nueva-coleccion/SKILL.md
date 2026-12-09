@@ -10,9 +10,10 @@ y, al terminar, informar al usuario qué se hizo en cada punto.
 
 ## Lista
 
-1. **Tipo de dominio.** Si el motor la usa, en `packages/core/src/types.ts`; si no, como interfaz en
-   `apps/web/src/state/navdata.ts`. Distinguir `campo?: T` (puede faltar) de `campo: T | null`
-   (siempre presente, vacío a propósito).
+1. **Tipo de dominio.** En `packages/core/src/types.ts`, aunque el motor no la use: el simulador
+   radar lee la base con los tipos de `core` (N-14), y le llegan con la próxima versión del
+   paquete. Distinguir `campo?: T` (puede faltar) de `campo: T | null` (siempre presente, vacío a
+   propósito).
 2. **Datos semilla.** `data/<nombre>.json` con el bloque `_meta` y el arreglo de registros; agregar
    el archivo a `data/index.json`.
 3. **Subida.** Bloque `if (wants('<colección>'))` en `tools/upload-firestore.js` con la función que

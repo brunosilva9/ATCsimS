@@ -204,6 +204,103 @@ export interface Runway {
   readonly thresholdElevationFt?: number;
 }
 
+// ------------------------------------------------ base que el motor no calcula
+// Colecciones que no entran al calculo de horas de paso: las leen el editor, /admin y el
+// simulador radar. Estan aqui (N-14) para que ATCsimS y el radar lean la misma forma y un campo
+// nuevo llegue a los dos con la version del paquete.
+
+export interface Approach {
+  readonly code: string;
+  readonly type: string;
+  readonly runway: string;
+  readonly requiresSivigats: boolean;
+  readonly iaf: string | null;
+  readonly daMdaFt: number | null;
+  readonly note: string | null;
+}
+
+export interface FleetEntry {
+  readonly registration: string;
+  readonly icaoType: string;
+  readonly isCallsign: boolean;
+}
+
+export interface Operator {
+  readonly icaoPrefix: string;
+  readonly name: string;
+  readonly country: string | null;
+  /**
+   * Designador radiotelefonico del Doc 8585 de OACI («LAN», «SKY»), con que se dice el indicativo
+   * por radio (N-15). Lo usa la voz del simulador radar. Ausente = sin cargar.
+   */
+  readonly telephony?: string;
+}
+
+/** Un bloque de la coleccion `ssrBlocks`: 8 codigos que se asignan a los vuelos sin repetirse. */
+export interface SsrBlock {
+  readonly base: string;
+  readonly series: string;
+  readonly codes: readonly string[];
+}
+
+/** Una posicion de control de la coleccion `units`, con sus frecuencias. */
+export interface ControlUnit {
+  readonly id: string;
+  readonly name: string;
+  readonly frequencies: readonly number[];
+  readonly _review?: string;
+}
+
+export interface Radar {
+  readonly equipment: string;
+  readonly type: string;
+  readonly rangeNm: number;
+  /** Vueltas por minuto. Los documentos anteriores a N-13 lo traen como `rpn`. */
+  readonly rpm: number;
+  readonly unit: string;
+  /** Posicion y elevacion de la antena (N-13). Sin ellas el simulador radar no genera blancos. */
+  readonly lat?: number;
+  readonly lon?: number;
+  readonly elevationFt?: number;
+}
+
+/** El documento unico `tma/scel`. */
+export interface Tma {
+  readonly aerodrome: string;
+  readonly name: string;
+  readonly transitionAltitudeFt: number;
+  /** Informativo: el nivel de cada ejercicio sale de su QNH (`transitionLevelFor`). */
+  readonly transitionLevel: string;
+  readonly configurations: readonly string[];
+  readonly runwaysByConfiguration: Readonly<Record<string, readonly string[]>>;
+  readonly _review?: string;
+  readonly _reviewTransitionLevel?: string;
+}
+
+/** Los codigos OACI de origen y destino; no sale de ninguna planilla. */
+export interface Aerodrome {
+  readonly icao: string;
+  readonly name: string | null;
+  /** Posicion y elevacion (N-13). Ausentes mientras no se carguen. */
+  readonly lat?: number;
+  readonly lon?: number;
+  readonly elevationFt?: number;
+  /** Grados, positiva al este (N-13). El simulador radar usa la de SCEL. */
+  readonly magneticVariationDeg?: number;
+}
+
+/**
+ * La identidad fija de un indicativo comercial (operador y ruta), separada de `sampleFlights`,
+ * que es solo el tipo de aeronave de ejemplo.
+ */
+export interface FlightRoute {
+  readonly callsign: string;
+  readonly operator: string;
+  readonly adep: string;
+  readonly ades: string;
+  readonly category: 'comercial' | 'privado';
+}
+
 // ----------------------------------------------------------------- escenario
 
 export type FlightKind = 'ARRIVAL' | 'DEPARTURE' | 'OVERFLIGHT';
