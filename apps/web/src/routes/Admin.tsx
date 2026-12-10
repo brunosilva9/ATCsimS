@@ -12,7 +12,10 @@
  * pantalla puede abrir un registro con `&registro=SCEL`, como hace el mapa con un fix sin ubicar.
  */
 
+import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
+
+import { exportDatabase } from '../export/exportDatabase.js';
 
 import { AdminCollectionList } from './AdminCollectionList.js';
 import { AdminDefinition } from './AdminDefinition.js';
@@ -26,6 +29,21 @@ export function Admin() {
   const tab = schema.collection;
   // replace: cambiar de pestaña no deja una entrada por pestaña en el historial del navegador.
   const setTab = (collection: string) => setParams({ coleccion: collection }, { replace: true });
+  const [exporting, setExporting] = useState(false);
+  const [exportError, setExportError] = useState<string | null>(null);
+
+  // Solo lee Firestore: exportar no cambia ningún documento.
+  const exportToExcel = async () => {
+    setExporting(true);
+    setExportError(null);
+    try {
+      await exportDatabase();
+    } catch (err) {
+      setExportError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setExporting(false);
+    }
+  };
 
   return (
     <div className={shared.page}>
@@ -39,6 +57,17 @@ export function Admin() {
             aerovías, esperas, performance o espaciamiento, se comprueba que no rompa el motor de
             cálculo. Cada pestaña explica qué contiene su colección y qué cambia al editarla.
           </p>
+        </div>
+        <div className={styles.export}>
+          <button type="button" className={styles.exportButton} disabled={exporting} onClick={() => void exportToExcel()}>
+            {exporting ? 'Exportando…' : 'Exportar la base a Excel'}
+          </button>
+          <p className={styles.exportHint}>Una hoja por colección, tal como está en Firestore.</p>
+          {exportError !== null ? (
+            <p className={styles.exportError} role="alert">
+              No se pudo exportar: {exportError}. Revise la conexión y vuelva a intentarlo.
+            </p>
+          ) : null}
         </div>
       </header>
 

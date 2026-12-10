@@ -24,6 +24,7 @@
 import type { Flight, FlightLeg } from '@brunosilva9/atcsims-core';
 import { CATEGORY_LABEL, formatHhmm } from '@brunosilva9/atcsims-core';
 
+import { sectorLegs } from './stripData.js';
 import { Hhmm, LevelBadge, TelephonyTag } from './StripPrimitives.js';
 import styles from './FlightProgressStrip.module.css';
 
@@ -136,15 +137,7 @@ function FixCell({
 export function FlightProgressStrip(props: FlightProgressStripProps) {
   const { flight, variant, highlighted = false } = props;
 
-  const all = flight.legs;
-  const start = props.fromFix ? all.findIndex((l) => l.fix === props.fromFix) : 0;
-  const endExclusive = props.toFix
-    ? all.findIndex((l) => l.fix === props.toFix) + 1
-    : all.length;
-
-  // Si el fix pedido no esta en el plan, se muestra el plan entero antes que una strip vacia.
-  const legs: readonly FlightLeg[] =
-    start >= 0 && endExclusive > start ? all.slice(start, endExclusive) : all;
+  const legs = sectorLegs(flight, props.fromFix, props.toFix);
 
   const entry = legs[0];
   // Cada fix de ahi en adelante necesita el anterior para explicar como se llego a su hora.

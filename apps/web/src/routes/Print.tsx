@@ -17,19 +17,26 @@
  * apagada por defecto): sale en hojas aparte, con su propio aviso, con las strips resueltas Y
  * el diagrama — ahi si corresponde, es la copia del instructor. Practica no necesita una clave
  * separada: ahi la strip ya sale resuelta, no hay nada que separar.
+ *
+ * «Descargar Excel» baja lo mismo que se imprime, una hoja por bloque, apaisado y ajustado al
+ * ancho de la página (export/printWorkbook.ts). En prueba respeta la casilla de la clave: sin
+ * ella, el libro no trae las horas resueltas.
  */
 
-import { useEffect, useMemo, useState } from 'react';
+import { useContext, useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 
 import { formatHhmm } from '@brunosilva9/atcsims-core';
 import type { Flight, Scenario } from '@brunosilva9/atcsims-core';
 
 import { ExamStrip } from '../components/ExamStrip.js';
+import { OperatorsContext } from '../components/OperatorsContext.js';
 import { FlightProgressStrip } from '../components/FlightProgressStrip.js';
 import { TimeFixDiagram } from '../components/TimeFixDiagram.js';
 import { decodePayload } from '@brunosilva9/atcsims-core';
 import type { ExerciseMode } from '@brunosilva9/atcsims-core';
+import { printSheets } from '../export/printWorkbook.js';
+import { downloadWorkbook, fileDate } from '../export/xlsx.js';
 import { buildSampleScenario } from '../scenarios/sample.js';
 import { useBuildContext } from '../state/buildContext.js';
 import styles from './Print.module.css';
@@ -74,11 +81,25 @@ function DiagramSection({ flights, scenario }: { flights: readonly Flight[]; sce
   );
 }
 
+/** El nombre del ejercicio como parte de un nombre de archivo: sin espacios ni signos. */
+function fileNamePart(name: string): string {
+  const clean = name
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^A-Za-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .toLowerCase();
+  return clean === '' ? 'ejercicio' : clean;
+}
+
 export function Print() {
   const [params] = useSearchParams();
   const encoded = params.get('e');
   const [includeSolution, setIncludeSolution] = useState(false);
   const buildCtx = useBuildContext();
+  const operators = useContext(OperatorsContext);
+  const [exporting, setExporting] = useState(false);
+  const [exportError, setExportError] = useState<string | null>(null);
 
   const { scenario, mode } = useMemo(() => {
     if (encoded !== null) {
@@ -94,11 +115,30 @@ export function Print() {
     document.title = `${scenario.name} — strips`;
   }, [scenario.name]);
 
+  const downloadExcel = async () => {
+    setExporting(true);
+    setExportError(null);
+    try {
+      const suffix = mode === 'exam' ? (includeSolution ? 'prueba-con-clave' : 'prueba') : 'practica';
+      await downloadWorkbook(
+        `${fileNamePart(scenario.name)}-${suffix}-${fileDate(new Date())}.xlsx`,
+        printSheets(scenario, mode, includeSolution, operators)
+      );
+    } catch (err) {
+      setExportError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setExporting(false);
+    }
+  };
+
   return (
     <div className={styles.sheet}>
       <div className={styles.toolbar}>
         <button type="button" className={styles.print} onClick={() => window.print()}>
           Imprimir
+        </button>
+        <button type="button" className={styles.excel} disabled={exporting} onClick={() => void downloadExcel()}>
+          {exporting ? 'Preparando…' : 'Descargar Excel'}
         </button>
         {mode === 'exam' ? (
           <label className={styles.toggle}>
@@ -112,6 +152,11 @@ export function Print() {
         ) : null}
         <span className={styles.hint}>A4 apaisado, sin márgenes de navegador.</span>
       </div>
+      {exportError !== null ? (
+        <p className={styles.exportError} role="alert">
+          No se pudo armar el Excel: {exportError}. Vuelva a intentarlo; si persiste, imprima la hoja.
+        </p>
+      ) : null}
 
       <h1 className={styles.title}>
         {scenario.name.toUpperCase()} · {scenario.configuration} · RWY {scenario.runwayInUse} ·{' '}

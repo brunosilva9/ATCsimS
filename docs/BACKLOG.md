@@ -171,7 +171,8 @@ quede como si hubiera nacido directamente de las colecciones.
 **Criterios de aceptación.**
 
 - No quedan referencias a Excel, planillas ni `basedatos/` en código, interfaz, pruebas ni
-  documentación vigente.
+  documentación vigente. La exportación a Excel de `/admin` y `/print` (N-19) no cuenta: es una
+  salida de la base, no una fuente.
 - Firestore es la única fuente de datos en tiempo de ejecución y de edición.
 - Las pruebas pasan con fixtures del repositorio, sin depender de archivos derivados de Excel.
 - El procedimiento de respaldo y restauración de Firestore está documentado y probado.

@@ -7,15 +7,13 @@
 
 import { formatHhmm, splitHhmm } from '@brunosilva9/atcsims-core';
 
+import { levelLabel } from './stripData.js';
 import { useTelephony } from './OperatorsContext.js';
 import styles from './StripPrimitives.module.css';
 
 export type TimeTone = 'printed' | 'pen' | 'struck';
 
-/** Nivel de vuelo a como se escribe en la strip: 24000 -> "240". */
-export function levelLabel(valueFt: number): string {
-  return String(Math.round(valueFt / 100)).padStart(3, '0');
-}
+export { levelLabel } from './stripData.js';
 
 /**
  * La hora como la escribe el controlador: hora grande, minutos en exponente. El tooltip explica

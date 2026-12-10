@@ -30,3 +30,53 @@
   border-color: var(--accent);
   color: var(--surface);
 }
+
+/* Exportar la base: una acción de la página entera, no de la pestaña abierta. */
+.export {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+  max-width: 320px;
+}
+
+.exportButton {
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  padding: 7px 16px;
+  color: var(--accent);
+  background: var(--surface);
+  border: 1px solid var(--accent);
+  border-radius: var(--radius);
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.exportButton:hover:not(:disabled) {
+  background: var(--accent-soft);
+}
+
+.exportButton:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.exportButton:disabled {
+  opacity: 0.6;
+  cursor: progress;
+}
+
+.exportHint {
+  margin: 0;
+  font-size: 12px;
+  color: var(--text-muted);
+  text-align: right;
+}
+
+.exportError {
+  margin: 0;
+  font-size: 12px;
+  color: var(--danger);
+  text-align: right;
+}

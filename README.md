@@ -58,8 +58,8 @@ Firestore, en [`firestore.rules`](firestore.rules).
 | `/runs` | Instructor | Cargar la entrega del alumno y corregirla |
 | `/navdata` | Ambos | Qué se importó de las planillas |
 | `/map` | Todos | Aeródromos, aerovías y fixes sobre el mapa, con lo que le falta a cada uno (N-05) |
-| `/print` | Ambos | Las strips en A4 apaisado para escribir encima |
-| `/admin` | Admin | Editar toda la base de navegación, directo en Firestore |
+| `/print` | Ambos | Las strips en A4 apaisado para escribir encima, o en Excel |
+| `/admin` | Admin | Editar toda la base de navegación, directo en Firestore, y exportarla a Excel |
 | `/backlog` | Admin | El backlog del proyecto y los comentarios del ATC en cada ítem |
 
 ### Dos modos, y son lo contrario el uno del otro
@@ -137,6 +137,19 @@ tiene scroll, así que se corta en hojas de 45 minutos cada una — lo que entra
 
 Se llega a `/print` desde el editor de un ejercicio (**«Imprimir»**) o directo desde el banco
 (**Ejercicios → Imprimir**, sin abrir cada uno).
+
+**«Descargar Excel»** baja lo mismo en un `.xlsx`, una hoja por bloque (strips APP, sector
+siguiente y diagrama; en prueba, la ficha en blanco y, si se marcó, la clave), cada una en A4
+apaisada y ajustada al ancho de la página. En prueba sin la clave, el libro no trae las horas
+resueltas.
+
+### Exportar la base
+
+En `/admin`, **«Exportar la base a Excel»** descarga la base de navegación completa: una hoja por
+colección y una fila por documento, tal como está en Firestore (incluidos los opcionales vacíos y
+los campos que el formulario no muestra). La primera fila es el nombre del campo y la segunda su
+rótulo en `/admin`; las listas simples van separadas por comas y lo estructurado, como JSON.
+Exportar solo lee: no cambia ningún documento.
 
 ## Estructura
 
