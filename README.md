@@ -57,6 +57,7 @@ Firestore, en [`firestore.rules`](firestore.rules).
 | `/exercise` | Alumno | Trabajar el ejercicio, en práctica o en prueba |
 | `/runs` | Instructor | Cargar la entrega del alumno y corregirla |
 | `/navdata` | Ambos | Qué se importó de las planillas |
+| `/map` | Todos | Aeródromos, aerovías y fixes sobre el mapa, con lo que le falta a cada uno (N-05) |
 | `/print` | Ambos | Las strips en A4 apaisado para escribir encima |
 | `/admin` | Admin | Editar toda la base de navegación, directo en Firestore |
 | `/backlog` | Admin | El backlog del proyecto y los comentarios del ATC en cada ítem |

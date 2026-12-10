@@ -277,6 +277,18 @@ export interface Tma {
   readonly _reviewTransitionLevel?: string;
 }
 
+/**
+ * Tamaño del aeródromo (N-05), con las categorías de OurAirports: fija el símbolo del mapa. No es
+ * una clasificación OACI ni dice si el aeródromo es público.
+ */
+export type AerodromeType = 'large' | 'medium' | 'small' | 'heliport' | 'seaplane';
+
+/**
+ * De dónde salen la posición y la elevación (N-05). OurAirports no garantiza exactitud: la marca
+ * dice qué registros hay que contrastar con el AIP antes de usarlos en un cálculo.
+ */
+export type PositionSource = 'ourairports' | 'aip' | 'dependencia';
+
 /** Los codigos OACI de origen y destino; no sale de ninguna planilla. */
 export interface Aerodrome {
   readonly icao: string;
@@ -287,6 +299,12 @@ export interface Aerodrome {
   readonly elevationFt?: number;
   /** Grados, positiva al este (N-13). El simulador radar usa la de SCEL. */
   readonly magneticVariationDeg?: number;
+  /** Código IATA («SCL»), cuando lo tiene. */
+  readonly iata?: string;
+  /** País, ISO 3166-1 alfa-2 («CL»). Permite cargar el mapa por región (N-05). */
+  readonly country?: string;
+  readonly type?: AerodromeType;
+  readonly positionSource?: PositionSource;
 }
 
 /**

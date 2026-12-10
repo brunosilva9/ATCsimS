@@ -36,6 +36,10 @@ Fuera de alcance en esta etapa: uso operacional o de navegación. El mapa lleva 
 | Capas de datos | [deck.gl](https://deck.gl) con `MapboxOverlay` | Capas GPU para miles de elementos: `ScatterplotLayer`/`IconLayer` (aeródromos, fixes), `PathLayer` (aerovías, procedimientos), `TextLayer` (etiquetas), `TripsLayer` (vuelos animados, modo en vivo), `ArcLayer` (rutas mundiales). Funciona sobre el globo de MapLibre ([FOSS4G 2025](https://talks.osgeo.org/foss4g-2025/talk/8JFWXD/)). |
 | Mapa base | [OpenFreeMap](https://openfreemap.org) | Teselas vectoriales gratuitas, sin clave de API ni registro. Se usa con un estilo propio oscuro tipo pantalla radar y otro claro. |
 
+**En la etapa 1** se usa solo MapLibre GL JS 6, con capas GeoJSON propias: con unos cientos de
+elementos no hace falta deck.gl, que suma peso a la vista. deck.gl entra en la etapa 3, si
+`TripsLayer` sigue siendo la mejor forma de animar los vuelos.
+
 Alternativas descartadas: Leaflet (raster, menor calidad visual y sin globo), CesiumJS (3D
 completo, más pesado de lo necesario), Mapbox GL JS (licencia propietaria y clave de pago).
 
@@ -95,9 +99,10 @@ Los cambios se diseñan para el mundo, aunque se carguen solo datos de Chile:
   cargar por región en lugar de traer la base completa, como hace hoy `loadAll`.
 - **Nueva colección `airspaces`**: `{ id, type: FIR | TMA | CTR, name, polygon, lowerFt, upperFt }`.
 - **`radars`** agrega `lat` y `lon`.
-- **Procedencia.** Cada registro importado de una fuente externa indica su fuente en un campo
-  `source` (por ejemplo, `ourairports` o `aip-cl`). Ver decisiones pendientes: debe ser coherente
-  con N-01.
+- **Procedencia.** Un aeródromo dice de dónde salen su posición y su elevación en
+  `positionSource` (`ourairports`, `aip` o `dependencia`), que es lo que hay que contrastar antes
+  de usarlas en un cálculo. Es un campo de dominio, editable en `/admin`, y no un rastro de la
+  importación como los `_source` que N-01 elimina.
 
 ## 7. Funcionalidades por etapa
 
@@ -160,13 +165,18 @@ Decisiones que se toman en la etapa 1 para no rehacer trabajo después:
 | Licencia de aerovías mundiales | Decidir la fuente antes de la etapa 4 |
 | Tamaño de la aplicación | Carga bajo demanda de la vista del mapa |
 
-## 10. Decisiones pendientes
+## 10. Decisiones
 
-- Fuente de los fixes y aerovías chilenos: transcripción del AIP Chile u OpenAIP.
-- Alcance de aeródromos: todos los de Chile (incluye pistas privadas pequeñas) o solo los públicos
-  con código OACI.
-- Cómo registrar la procedencia de los datos externos, en coherencia con N-01.
-- Si el mapa es visible para todos los roles o solo para instructores.
+Tomadas el 9 de diciembre de 2026:
+
+- **Fuentes.** Los aeródromos salen de OurAirports (`tools/import-ourairports.mjs`); los fixes y
+  las aerovías chilenas, del AIP Chile, transcritos desde `/admin`.
+- **Alcance de aeródromos.** Los de Chile con código OACI, sin helipuertos ni cerrados. OurAirports
+  no distingue público de privado, así que entran también aeródromos privados con código.
+- **Procedencia.** En cada registro, con `positionSource` (§6).
+- **Visibilidad.** El mapa lo ve cualquier rol; el acceso a editar en `/admin`, solo `admin`.
+
+Pendiente para la etapa 4: la fuente de las aerovías fuera de Chile (§5).
 
 ## Fuentes
 

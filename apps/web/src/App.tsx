@@ -18,6 +18,8 @@ import styles from './App.module.css';
 
 // Solo la abre admin y trae el markdown del backlog con su conversor: no va en la carga inicial.
 const Backlog = lazy(() => import('./routes/Backlog.js').then((m) => ({ default: m.Backlog })));
+// MapLibre pesa mas que todo el resto de la app: solo se descarga al abrir el mapa (N-05).
+const AirspaceMap = lazy(() => import('./map/AirspaceMap.js').then((m) => ({ default: m.AirspaceMap })));
 
 /**
  * Las dos columnas del menu son los dos roles del documento funcional. `access` dice quien ve el
@@ -28,6 +30,7 @@ const LINKS = [
   { to: '/scenarios', label: 'Ejercicios', role: 'Instructor', hint: 'Armar, guardar y compartir', access: 'bank' },
   { to: '/runs', label: 'Corrección', role: 'Instructor', hint: 'Revisar una entrega', access: 'all' },
   { to: '/navdata', label: 'Navegación', role: null, hint: 'Fixes, procedimientos, performance', access: 'all' },
+  { to: '/map', label: 'Mapa', role: null, hint: 'Aeródromos, aerovías y fixes sobre su posición', access: 'all' },
   { to: '/strips', label: 'Strips', role: null, hint: 'La ficha aislada', access: 'all' },
   { to: '/admin', label: 'Administración', role: 'Admin', hint: 'Editar toda la base de navegación', access: 'admin' },
   { to: '/backlog', label: 'Backlog', role: 'Admin', hint: 'Lo planificado y los comentarios del ATC', access: 'admin' },
@@ -133,6 +136,14 @@ export function App() {
           <Route path="/scenarios/:id" element={bank(<ScenarioEditor />)} />
           <Route path="/runs" element={<Runs />} />
           <Route path="/navdata" element={<NavdataExplorer />} />
+          <Route
+            path="/map"
+            element={
+              <Suspense fallback={<p>Cargando el mapa…</p>}>
+                <AirspaceMap />
+              </Suspense>
+            }
+          />
           <Route path="/strips" element={<StripGallery />} />
           <Route path="/admin" element={adminOnly(<Admin />)} />
           <Route

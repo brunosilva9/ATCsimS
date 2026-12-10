@@ -279,7 +279,20 @@ está en [PLAN_MAPA.md](PLAN_MAPA.md).
 - Los fixes sin coordenadas se listan con acceso a su edición en `/admin`.
 - La vista se carga bajo demanda y no aumenta el tamaño inicial de la aplicación.
 
-**Decisiones pendientes.** Las de la sección 10 del plan.
+**Decisiones tomadas** (9 de diciembre de 2026, PLAN_MAPA.md §10): aeródromos de OurAirports y
+fixes y aerovías del AIP Chile; solo aeródromos chilenos con código OACI, sin helipuertos; la
+procedencia de la posición en cada registro (`positionSource`); el mapa lo ve cualquier rol.
+
+**Avance de la etapa 1.** La vista `/map` está hecha y se carga bajo demanda: MapLibre no entra
+en la carga inicial. Tiene fondo de OpenFreeMap en los colores del tema, aerovías superiores e
+inferiores con su designador, fixes por tipo (los del TMA resaltados, porque el TMA no tiene
+polígono en la base), aeródromos por tamaño, capas, la ficha de cada registro con lo que le falta
+(`completeness.ts` en `core`) y las listas de fixes y aeródromos sin posición y de aerovías
+cortadas, con acceso a su registro en `/admin` (`?coleccion=…&registro=…`). Una aerovía se corta
+donde falta un fix, sin unir a sus vecinos. `tools/import-ourairports.mjs` está listo; su
+simulación del 9 de diciembre completa 47 de los 48 aeródromos (ZZZZ no es un aeródromo) y crea
+120 chilenos. Falta ejecutarlo con `--write`, que escribe en producción y espera la confirmación
+del usuario.
 
 ### N-13 · Datos de vigilancia radar del TMA
 

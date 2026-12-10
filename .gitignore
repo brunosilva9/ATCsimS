@@ -19,3 +19,7 @@ basedatos/*
 # visual del componente de strip. Los dos los citan docs/ y el codigo.
 !basedatos/INVENTARIO.md
 !basedatos/referencia.jpeg
+
+# Respaldo de los documentos que toca un importador antes de escribir en Firestore
+# (tools/import-ourairports.mjs). Son datos de producción: no se versionan.
+tools/backups/

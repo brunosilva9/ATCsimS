@@ -12,7 +12,8 @@
     "data:validate": "node tools/validate.js",
     "data:sqlite": "node tools/build-sqlite.js",
     "data:firestore": "node tools/upload-firestore.js",
-    "test": "npm run test --workspaces --if-present",
+    "test": "npm run test --workspaces --if-present && npm run test:tools",
+    "test:tools": "node --test \"tools/test/*.test.mjs\"",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "build:packages": "npm run build -w @brunosilva9/atcsims-core && npm run build -w @brunosilva9/atcsims-navdata",
     "release:packages": "node tools/release-packages.js"

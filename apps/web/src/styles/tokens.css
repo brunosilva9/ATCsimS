@@ -63,6 +63,17 @@
   --exam-mark: #f2b134;
   --exam-mark-ink: #1b2a30;
 
+  /*
+   * Mapa (N-05). Fondo apagado para que mande lo aeronautico: tierra y agua casi del mismo tono
+   * y limites finos. Las aerovias superiores e inferiores se distinguen por color, como en las
+   * cartas en ruta; los fixes del TMA usan --accent y los de ruta --text-muted.
+   */
+  --map-land: #e6ecef;
+  --map-water: #c8dbe2;
+  --map-boundary: #97a9b1;
+  --map-airway-upper: #3d5f9e;
+  --map-airway-lower: #6a4f8a;
+
   /* Papel: constante en ambos temas. */
   --paper: #ffffff;
   --paper-shade: #f0f0f0; /* el enunciado dado, sombreado sobre el papel blanco */
@@ -102,6 +113,11 @@
     --exam-band-muted: #44565e;
     --exam-mark: #9a5b00;
     --exam-mark-ink: #ffffff;
+    --map-land: #0d1417;
+    --map-water: #081c24;
+    --map-boundary: #3a4e57;
+    --map-airway-upper: #8fb0f0;
+    --map-airway-lower: #b9a3dc;
   }
 }
 
@@ -128,6 +144,11 @@
   --exam-band-muted: #44565e;
   --exam-mark: #9a5b00;
   --exam-mark-ink: #ffffff;
+  --map-land: #0d1417;
+  --map-water: #081c24;
+  --map-boundary: #3a4e57;
+  --map-airway-upper: #8fb0f0;
+  --map-airway-lower: #b9a3dc;
 }
 
 * { box-sizing: border-box; }

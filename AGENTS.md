@@ -43,7 +43,7 @@ Los ítems Maybe no se implementan sin una decisión explícita que los pase a N
 npm install
 npm run dev -w @atcsims/web    # http://localhost:5173 (requiere apps/web/.env.local)
 npm run typecheck              # TypeScript estricto en los tres paquetes
-npm test                       # pruebas de core y web
+npm test                       # pruebas de core, web y tools (node --test tools/test/)
 npm run build -w @atcsims/web
 node tools/validate.js         # integridad de data/*.json
 npm run build:packages         # dist/ de core y navdata; solo para revisar lo que se publica
@@ -63,6 +63,8 @@ pasos que ejecuta el workflow de CI (`.github/workflows/deploy.yml`).
 - **`npm run data:firestore` sin argumentos borra y reescribe las 19 colecciones** y pisa todo lo
   editado desde `/admin`. No ejecutarlo nunca sin confirmación explícita. Para una sola colección:
   `node tools/upload-firestore.js <colección>`.
+- `node tools/import-ourairports.mjs` completa `aerodromes` con OurAirports (N-05). Sin
+  argumentos solo simula; `--write` escribe en producción y requiere la misma confirmación.
 - `tools/serviceAccountKey.json` es una credencial con permisos de administrador. No se versiona,
   no se copia y no se muestra su contenido.
 - Leer Firestore para diagnosticar está permitido. **Escribir en Firestore de producción requiere

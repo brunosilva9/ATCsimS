@@ -12,5 +12,6 @@ export * from './exam.js';
 export * from './provisionalMinima.js';
 export * from './originRegions.js';
 export * from './integrity.js';
+export * from './completeness.js';
 export * from './share.js';
 export * from './scenarioBuild.js';

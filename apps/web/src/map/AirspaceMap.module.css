@@ -1,0 +1,102 @@
+.layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 320px;
+  gap: var(--gap);
+  /* El mapa ocupa lo que queda de la ventana bajo la cabecera, sin bajar de una altura útil. */
+  height: max(520px, calc(100vh - 260px));
+}
+
+@media (max-width: 900px) {
+  .layout {
+    grid-template-columns: 1fr;
+    height: auto;
+  }
+
+  .mapWrap {
+    height: 70vh;
+  }
+}
+
+.mapWrap {
+  position: relative;
+  min-height: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  overflow: hidden;
+  /* Lo que se ve alrededor del globo. */
+  background: var(--bg);
+}
+
+.map {
+  position: absolute;
+  inset: 0;
+}
+
+.disclaimer {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  margin: 0;
+  padding: 3px 8px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--warn);
+  background: var(--surface);
+  border: 1px solid var(--warn);
+  border-radius: var(--radius);
+  pointer-events: none;
+}
+
+.zoom {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+
+.zoom button {
+  width: 30px;
+  height: 30px;
+  font: 600 16px var(--font-ui);
+  color: var(--text);
+  background: var(--surface);
+  border: none;
+  cursor: pointer;
+}
+
+.zoom button + button {
+  border-top: 1px solid var(--border);
+}
+
+.zoom button:hover {
+  background: var(--surface-sunken);
+}
+
+/* Los controles de MapLibre traen colores propios: se llevan a los del tema. */
+.mapWrap :global(.maplibregl-ctrl-attrib),
+.mapWrap :global(.maplibregl-ctrl-scale) {
+  color: var(--text-muted);
+  background: var(--surface);
+  font-family: var(--font-ui);
+  font-size: 11px;
+}
+
+.mapWrap :global(.maplibregl-ctrl-attrib a) {
+  color: var(--accent);
+}
+
+.mapWrap :global(.maplibregl-ctrl-scale) {
+  border-color: var(--text-muted);
+  font-family: var(--font-data);
+}
+
+.mapWrap :global(.maplibregl-ctrl-attrib-button) {
+  filter: none;
+  background-color: var(--surface);
+}

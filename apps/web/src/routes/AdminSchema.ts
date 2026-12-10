@@ -889,11 +889,11 @@ export const ADMIN_SCHEMAS: readonly CollectionSchema[] = [
     definition: {
       impact: 'armado',
       contains:
-        'Códigos OACI de los aeródromos de origen y destino, con su nombre cuando está confirmado, y la posición, elevación y variación magnética de los que la tienen cargada.',
+        'Códigos OACI de los aeródromos de origen y destino y de los aeródromos de Chile, con su nombre cuando está confirmado, su tamaño, y la posición, elevación y variación magnética de los que la tienen cargada. «Fuente de la posición» dice de dónde salen la posición y la elevación: las de OurAirports no garantizan exactitud y se contrastan con el AIP.',
       usedFor:
-        'Las listas de origen y destino del editor de ejercicios y del formulario de vuelo nuevo. El simulador radar toma de SCEL su posición, su elevación y la variación magnética con que muestra rumbos magnéticos.',
+        'Las listas de origen y destino del editor de ejercicios y del formulario de vuelo nuevo, y los aeródromos del Mapa, con su ficha y lo que les falta. El simulador radar toma de SCEL su posición, su elevación y la variación magnética con que muestra rumbos magnéticos.',
       onEdit:
-        'Cambia las opciones de esas listas. No cambia horas.',
+        'Cambia las opciones de esas listas y el aeródromo en el Mapa. No cambia horas. Al corregir una posición con el AIP, cambiar también su fuente.',
       relations: [
         { collection: 'sampleFlights', how: 'Origen y destino de cada vuelo.' },
         { collection: 'flightRoutes', how: 'Origen y destino de cada ruta fija.' },
@@ -910,6 +910,17 @@ export const ADMIN_SCHEMAS: readonly CollectionSchema[] = [
       nm('lon', 'Longitud', { nullable: true, optional: true, ...LONGITUDE }),
       nm('elevationFt', 'Elevación (ft)', { nullable: true, optional: true }),
       nm('magneticVariationDeg', 'Variación magnética (°, + este)', { nullable: true, optional: true, ...DEGREES_EAST }),
+      // N-05: tamaño, país y procedencia, para el Mapa. Los completa tools/import-ourairports.mjs.
+      tx('iata', 'IATA', { nullable: true, optional: true }),
+      tx('country', 'País (ISO 3166, «CL»)', { nullable: true, optional: true }),
+      sel('type', 'Tamaño', ['', 'large', 'medium', 'small', 'heliport', 'seaplane'], {
+        nullable: true,
+        optional: true,
+      }),
+      sel('positionSource', 'Fuente de la posición', ['', 'ourairports', 'aip', 'dependencia'], {
+        nullable: true,
+        optional: true,
+      }),
     ],
   },
   {

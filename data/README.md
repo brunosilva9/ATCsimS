@@ -101,6 +101,21 @@ ejercicios pueda elegir origen/destino de una lista en vez de escribirlos a mano
 (`data/aerodromes.json`). El nombre de cada aeródromo queda en `null` hasta que alguien lo
 confirme — no se completó a mano para no inventar un dato sin revisar.
 
+**Aeródromos de OurAirports (N-05).** Para el mapa, `tools/import-ourairports.mjs` completa
+`aerodromes` con [OurAirports](https://ourairports.com/data/) (dominio público, sin garantía de
+exactitud) y agrega los aeródromos de Chile con código OACI, sin helipuertos ni cerrados:
+
+```bash
+node tools/import-ourairports.mjs           # simula: muestra qué completaría, qué crearía y qué difiere
+node tools/import-ourairports.mjs --write   # escribe en producción: solo con confirmación
+```
+
+No pisa ningún valor existente ni completa el nombre de un registro que ya está (sigue en `null`
+hasta que alguien lo confirme); una posición o una elevación que difiere de la de OurAirports se
+informa para revisarla en `/admin`. Lo que trae marca `positionSource: 'ourairports'`, y al
+corregir esa posición con el AIP se cambia también la fuente. Antes de escribir respalda los
+documentos que toca en `tools/backups/`, que no se versiona.
+
 **`flightRoutes` es la identidad FIJA de un indicativo comercial** (`{ callsign, operator, adep,
 ades, category: 'comercial'|'privado' }`), separada a propósito de `sampleFlights` (que sigue
 siendo solo el tipo de aeronave/TAS/matrícula de ejemplo — eso sí varía vuelo a vuelo aunque el
@@ -137,6 +152,7 @@ salen de ninguna planilla y se cargan desde `/admin` (un dato sin cargar no est�
 |---|---|---|
 | `radars` | `lat`, `lon`, `elevationFt` | Posición y elevación de la antena. Sin ellas el radar no crea el sensor ni genera blancos |
 | `aerodromes` | `lat`, `lon`, `elevationFt`, `magneticVariationDeg` | Posición del aeródromo y variación magnética (grados, positiva al este). El radar usa la de SCEL para mostrar rumbos magnéticos |
+| `aerodromes` | `iata`, `country`, `type`, `positionSource` | Para el mapa (N-05): código IATA, país ISO 3166 (`CL`), tamaño (`large`, `medium`, `small`, `heliport`, `seaplane`) y de dónde salen la posición y la elevación (`ourairports`, `aip`, `dependencia`) |
 | `runways` | `thresholdLat`, `thresholdLon`, `thresholdElevationFt` | Umbral de ese sentido de pista: los dos umbrales de una pista física están en sus dos documentos (17L y 35R) |
 | `fixes` | `dmeNavaid`, `dmeRadialDeg`, `dmeDistanceNm` | Un punto DME (D25AMB) se publica por radioayuda, radial magnético y distancia. Van los tres o ninguno |
 | `fixes` | `stationDeclinationDeg` | En una radioayuda VOR, la declinación de su estación (positiva al este) |
