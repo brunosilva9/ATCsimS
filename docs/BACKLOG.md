@@ -374,8 +374,9 @@ puntos DME con la declinación de sus estaciones.
 
 Para los puntos 3 y 5, `tools/import-ourairports.mjs runways navaids` completa umbrales y
 radioayudas con OurAirports, con su fuente en `positionSource` y `stationDeclinationSource`
-(campos nuevos en `fixes` y `runways`, editables en `/admin`). Simulación del 10 de diciembre de
-2026, sin escribir todavía:
+(campos nuevos en `fixes` y `runways`, editables en `/admin`). El 10 de diciembre de 2026, con
+confirmación del usuario, `--write` escribió en Firestore 3 umbrales y 8 radioayudas, con el
+respaldo de los documentos previos en `tools/backups/`:
 
 - Umbrales de 17L, 17R y 35L. El de 35R no: tiene el umbral desplazado 1800 ft y OurAirports da
   el extremo de la pista, así que se carga con el AIP (AD 2.12).
@@ -384,8 +385,9 @@ radioayudas con OurAirports, con su fuente en `positionSource` y `stationDeclina
 - Posición y elevación de CHI, ICO y SER, que no tenían. La elevación de ICO (6036 ft) no calza
   con Curicó y hay que revisarla.
 
-Escribir en producción requiere confirmación. Después hay que contrastar con el AIP (AD 2.12 y
-ENR 4.1) y cambiar la fuente a `aip` en lo verificado.
+Falta contrastar lo importado con el AIP (AD 2.12 y ENR 4.1) y cambiar la fuente a `aip` en lo
+verificado. Siguen pendientes las antenas, el umbral de 35R, la variación magnética de SCEL, la
+declinación de DGO y SER, los 7 waypoints y el radial y la distancia de los 10 puntos DME.
 
 ### N-15 · Callsign radiotelefónico de los operadores
 
