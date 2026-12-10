@@ -99,9 +99,10 @@ Los cambios se diseñan para el mundo, aunque se carguen solo datos de Chile:
   cargar por región en lugar de traer la base completa, como hace hoy `loadAll`.
 - **Nueva colección `airspaces`**: `{ id, type: FIR | TMA | CTR, name, polygon, lowerFt, upperFt }`.
 - **`radars`** agrega `lat` y `lon`.
-- **Procedencia.** Un aeródromo dice de dónde salen su posición y su elevación en
-  `positionSource` (`ourairports`, `aip` o `dependencia`), que es lo que hay que contrastar antes
-  de usarlas en un cálculo. Es un campo de dominio, editable en `/admin`, y no un rastro de la
+- **Procedencia.** Un aeródromo, un fix o un umbral de pista dice de dónde salen su posición y su
+  elevación en `positionSource` (`ourairports`, `aip` o `dependencia`), que es lo que hay que
+  contrastar antes de usarlas en un cálculo; un VOR, la de su declinación en
+  `stationDeclinationSource`. Son campos de dominio, editables en `/admin`, y no un rastro de la
   importación como los `_source` que N-01 elimina.
 
 ## 7. Funcionalidades por etapa
@@ -175,6 +176,13 @@ Tomadas el 9 de diciembre de 2026:
   no distingue público de privado, así que entran también aeródromos privados con código.
 - **Procedencia.** En cada registro, con `positionSource` (§6).
 - **Visibilidad.** El mapa lo ve cualquier rol; el acceso a editar en `/admin`, solo `admin`.
+
+Tomada el 10 de diciembre de 2026:
+
+- **Umbrales y radioayudas.** Los umbrales de pista y la posición, la elevación y la declinación
+  de las radioayudas que ya están en la base se completan también con OurAirports
+  (`tools/import-ourairports.mjs runways navaids`), marcados con su fuente para contrastarlos con
+  el AIP (AD 2.12 y ENR 4.1). Los demás fixes y las aerovías siguen saliendo del AIP.
 
 Pendiente para la etapa 4: la fuente de las aerovías fuera de Chile (§5).
 

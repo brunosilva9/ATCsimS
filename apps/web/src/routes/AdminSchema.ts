@@ -396,6 +396,8 @@ const LATITUDE = { min: -90, max: 90 } as const;
 const LONGITUDE = { min: -180, max: 180 } as const;
 // Variacion y declinacion: positivas al este, como las usa el radar.
 const DEGREES_EAST = { min: -180, max: 180 } as const;
+// `PositionSource` de core, con la opcion vacia de un dato sin declarar.
+const POSITION_SOURCES = ['', 'ourairports', 'aip', 'dependencia'];
 
 export const ADMIN_SCHEMAS: readonly CollectionSchema[] = [
   {
@@ -404,11 +406,11 @@ export const ADMIN_SCHEMAS: readonly CollectionSchema[] = [
     definition: {
       impact: 'calculo',
       contains:
-        'Puntos de notificación: designador, nombre, tipo, coordenadas, alcance (TMA o ruta), elevación, MEA y MCL. Un punto DME trae además su radioayuda, el radial magnético y la distancia; una radioayuda VOR, la declinación de su estación.',
+        'Puntos de notificación: designador, nombre, tipo, coordenadas, alcance (TMA o ruta), elevación, MEA y MCL. Un punto DME trae además su radioayuda, el radial magnético y la distancia; una radioayuda VOR, la declinación de su estación. «Fuente de la posición» y «VOR: fuente de la declinación» dicen de dónde salen esos datos: los de OurAirports no garantizan exactitud y se contrastan con el AIP (ENR 4.1).',
       usedFor:
         'Las coordenadas miden la distancia de un directo: sin ellas, el directo se rechaza. El alcance TMA marca dónde rige la separación radar en la detección de conflictos. El mapa y el simulador radar dibujan los fixes con coordenadas. Elevación, MEA y MCL no entran en ningún cálculo; MEA y MCL se consultan en la ficha del fix en el mapa.',
       onEdit:
-        'Un cambio de coordenadas o de alcance se aplica a los ejercicios al abrirlos. Tipo y alcance son obligatorios. No se puede guardar un designador que deje sin fix a un procedimiento, una aerovía o una espera. En un punto DME sin coordenadas, la posición se calcula al guardar con la coordenada y la declinación de su radioayuda; para recalcularla, se vacían latitud y longitud.',
+        'Un cambio de coordenadas o de alcance se aplica a los ejercicios al abrirlos. Tipo y alcance son obligatorios. No se puede guardar un designador que deje sin fix a un procedimiento, una aerovía o una espera. En un punto DME sin coordenadas, la posición se calcula al guardar con la coordenada y la declinación de su radioayuda; para recalcularla, se vacían latitud y longitud. Al corregir una posición o una declinación con el AIP, cambiar también su fuente.',
       relations: [
         { collection: 'procedures', how: 'Cada tramo nombra un fix por su designador.' },
         { collection: 'airways', how: 'La secuencia de cada aerovía.' },
@@ -432,6 +434,12 @@ export const ADMIN_SCHEMAS: readonly CollectionSchema[] = [
       nm('dmeRadialDeg', 'Punto DME: radial (° magnéticos)', { nullable: true, optional: true, min: 0, max: 360 }),
       nm('dmeDistanceNm', 'Punto DME: distancia (NM)', { nullable: true, optional: true, min: 0 }),
       nm('stationDeclinationDeg', 'VOR: declinación de la estación (°, + este)', { nullable: true, optional: true, ...DEGREES_EAST }),
+      // N-13: procedencia, como en aerodromes. La completa tools/import-ourairports.mjs.
+      sel('positionSource', 'Fuente de la posición', POSITION_SOURCES, { nullable: true, optional: true }),
+      sel('stationDeclinationSource', 'VOR: fuente de la declinación', POSITION_SOURCES, {
+        nullable: true,
+        optional: true,
+      }),
       bo('_inferred', 'Inferido (no estaba en la base)'),
     ],
   },
@@ -518,11 +526,11 @@ export const ADMIN_SCHEMAS: readonly CollectionSchema[] = [
     definition: {
       impact: 'consulta',
       contains:
-        'Un documento por sentido de pista de SCEL (17L, 35R…): rumbo magnético, largo, ILS, RNAV, configuración y el umbral de ese sentido, con coordenadas y elevación.',
+        'Un documento por sentido de pista de SCEL (17L, 35R…): rumbo magnético, largo, ILS, RNAV, configuración y el umbral de ese sentido, con coordenadas, elevación y su fuente. Los umbrales de OurAirports no garantizan exactitud y se contrastan con el AIP (AD 2.12).',
       usedFor:
         'Referencia en ATCsimS: la pista en uso de cada ejercicio se elige en el editor y no se lee de aquí. El simulador radar dibuja la pista entre los umbrales de sus dos sentidos.',
       onEdit:
-        'No cambia ningún cálculo de ATCsimS. Los umbrales se ven en el radar al cargar la base.',
+        'No cambia ningún cálculo de ATCsimS. Los umbrales se ven en el radar al cargar la base. Al corregir un umbral con el AIP, cambiar también su fuente.',
       relations: [
         { collection: 'procedures', how: 'Cada procedimiento indica su pista.' },
         { collection: 'approaches', how: 'Cada aproximación es a una pista.' },
@@ -541,6 +549,7 @@ export const ADMIN_SCHEMAS: readonly CollectionSchema[] = [
       nm('thresholdLat', 'Umbral: latitud', { nullable: true, optional: true, ...LATITUDE }),
       nm('thresholdLon', 'Umbral: longitud', { nullable: true, optional: true, ...LONGITUDE }),
       nm('thresholdElevationFt', 'Umbral: elevación (ft)', { nullable: true, optional: true }),
+      sel('positionSource', 'Umbral: fuente', POSITION_SOURCES, { nullable: true, optional: true }),
     ],
   },
   {
@@ -917,10 +926,7 @@ export const ADMIN_SCHEMAS: readonly CollectionSchema[] = [
         nullable: true,
         optional: true,
       }),
-      sel('positionSource', 'Fuente de la posición', ['', 'ourairports', 'aip', 'dependencia'], {
-        nullable: true,
-        optional: true,
-      }),
+      sel('positionSource', 'Fuente de la posición', POSITION_SOURCES, { nullable: true, optional: true }),
     ],
   },
   {

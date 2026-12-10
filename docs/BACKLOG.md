@@ -372,6 +372,21 @@ necesita el punto de referencia publicado en el AIP (AD 2.2), se reemplaza desde
 los puntos 1, 3, 4 y 5: antenas, umbrales, variación magnética de SCEL, los 7 waypoints y los 10
 puntos DME con la declinación de sus estaciones.
 
+Para los puntos 3 y 5, `tools/import-ourairports.mjs runways navaids` completa umbrales y
+radioayudas con OurAirports, con su fuente en `positionSource` y `stationDeclinationSource`
+(campos nuevos en `fixes` y `runways`, editables en `/admin`). Simulación del 10 de diciembre de
+2026, sin escribir todavía:
+
+- Umbrales de 17L, 17R y 35L. El de 35R no: tiene el umbral desplazado 1800 ft y OurAirports da
+  el extremo de la pista, así que se carga con el AIP (AD 2.12).
+- Declinación de 7 VOR: AMB 5°, CAR 9°, CHI 8°, ICO 5°, TBN 4°, TOY 4° y VTN 6°, todas al este.
+  OurAirports no tiene DGO, y SER no trae declinación.
+- Posición y elevación de CHI, ICO y SER, que no tenían. La elevación de ICO (6036 ft) no calza
+  con Curicó y hay que revisarla.
+
+Escribir en producción requiere confirmación. Después hay que contrastar con el AIP (AD 2.12 y
+ENR 4.1) y cambiar la fuente a `aip` en lo verificado.
+
 ### N-15 · Callsign radiotelefónico de los operadores
 
 **Contexto.** La voz del simulador radar dice el indicativo de cada vuelo, y las strips lo imprimen.

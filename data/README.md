@@ -101,19 +101,29 @@ ejercicios pueda elegir origen/destino de una lista en vez de escribirlos a mano
 (`data/aerodromes.json`). El nombre de cada aeródromo queda en `null` hasta que alguien lo
 confirme — no se completó a mano para no inventar un dato sin revisar.
 
-**Aeródromos de OurAirports (N-05).** Para el mapa, `tools/import-ourairports.mjs` completa
-`aerodromes` con [OurAirports](https://ourairports.com/data/) (dominio público, sin garantía de
-exactitud) y agrega los aeródromos de Chile con código OACI, sin helipuertos ni cerrados:
+**Importación de OurAirports (N-05, N-13).** `tools/import-ourairports.mjs` completa la base con
+[OurAirports](https://ourairports.com/data/) (dominio público, sin garantía de exactitud). Tiene
+tres conjuntos:
+
+- `aerodromes`: completa los aeródromos y agrega los de Chile con código OACI, sin helipuertos
+  ni cerrados (para el mapa).
+- `runways`: los umbrales de los sentidos de pista que ya están en la base. El de un sentido con
+  umbral desplazado (35R) no se toma: OurAirports da el extremo de la pista, y el umbral se carga
+  con el AIP (AD 2.12).
+- `navaids`: posición, elevación y declinación de la estación de los fixes VOR y NDB que ya están
+  en la base, buscados por designador entre las radioayudas de Chile. No crea fixes.
 
 ```bash
-node tools/import-ourairports.mjs           # simula: muestra qué completaría, qué crearía y qué difiere
-node tools/import-ourairports.mjs --write   # escribe en producción: solo con confirmación
+node tools/import-ourairports.mjs                   # simula los tres: qué completaría, qué crearía y qué difiere
+node tools/import-ourairports.mjs runways navaids   # solo los conjuntos nombrados
+node tools/import-ourairports.mjs navaids --write   # escribe en producción: solo con confirmación
 ```
 
 No pisa ningún valor existente ni completa el nombre de un registro que ya está (sigue en `null`
-hasta que alguien lo confirme); una posición o una elevación que difiere de la de OurAirports se
-informa para revisarla en `/admin`. Lo que trae marca `positionSource: 'ourairports'`, y al
-corregir esa posición con el AIP se cambia también la fuente. Antes de escribir respalda los
+hasta que alguien lo confirme); una posición, una elevación o una declinación que difiere de la de
+OurAirports se informa para revisarla en `/admin`. Lo que trae marca `positionSource:
+'ourairports'` (y `stationDeclinationSource: 'ourairports'` la declinación de un VOR), y al
+corregir el dato con el AIP se cambia también la fuente. Antes de escribir respalda los
 documentos que toca en `tools/backups/`, que no se versiona.
 
 **`flightRoutes` es la identidad FIJA de un indicativo comercial** (`{ callsign, operator, adep,
@@ -155,9 +165,10 @@ salen de ninguna planilla y se cargan desde `/admin` (un dato sin cargar no est�
 | `radars` | `lat`, `lon`, `elevationFt` | Posición y elevación de la antena. Sin ellas el radar no crea el sensor ni genera blancos |
 | `aerodromes` | `lat`, `lon`, `elevationFt`, `magneticVariationDeg` | Posición del aeródromo y variación magnética (grados, positiva al este). El radar usa la de SCEL para mostrar rumbos magnéticos |
 | `aerodromes` | `iata`, `country`, `type`, `positionSource` | Para el mapa (N-05): código IATA, país ISO 3166 (`CL`), tamaño (`large`, `medium`, `small`, `heliport`, `seaplane`) y de dónde salen la posición y la elevación (`ourairports`, `aip`, `dependencia`) |
-| `runways` | `thresholdLat`, `thresholdLon`, `thresholdElevationFt` | Umbral de ese sentido de pista: los dos umbrales de una pista física están en sus dos documentos (17L y 35R) |
+| `runways` | `thresholdLat`, `thresholdLon`, `thresholdElevationFt`, `positionSource` | Umbral de ese sentido de pista: los dos umbrales de una pista física están en sus dos documentos (17L y 35R). La fuente, como en `aerodromes` |
 | `fixes` | `dmeNavaid`, `dmeRadialDeg`, `dmeDistanceNm` | Un punto DME (D25AMB) se publica por radioayuda, radial magnético y distancia. Van los tres o ninguno |
 | `fixes` | `stationDeclinationDeg` | En una radioayuda VOR, la declinación de su estación (positiva al este) |
+| `fixes` | `positionSource`, `stationDeclinationSource` | De dónde salen la posición y la elevación, y la declinación de un VOR (`ourairports`, `aip`, `dependencia`). Van por separado: un VOR puede tener la posición de la planilla y la declinación de OurAirports |
 
 En un punto DME sin coordenadas, `/admin` calcula `lat` y `lon` al guardar: pasa el radial a
 verdadero con la declinación de la estación y recorre la distancia sobre la misma esfera con que

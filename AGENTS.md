@@ -63,8 +63,9 @@ pasos que ejecuta el workflow de CI (`.github/workflows/deploy.yml`).
 - **`npm run data:firestore` sin argumentos borra y reescribe las 19 colecciones** y pisa todo lo
   editado desde `/admin`. No ejecutarlo nunca sin confirmación explícita. Para una sola colección:
   `node tools/upload-firestore.js <colección>`.
-- `node tools/import-ourairports.mjs` completa `aerodromes` con OurAirports (N-05). Sin
-  argumentos solo simula; `--write` escribe en producción y requiere la misma confirmación.
+- `node tools/import-ourairports.mjs` completa con OurAirports los aeródromos (N-05), los
+  umbrales de pista y las radioayudas (N-13). Sin `--write` solo simula; `--write` escribe en
+  producción y requiere la misma confirmación.
 - `tools/serviceAccountKey.json` es una credencial con permisos de administrador. No se versiona,
   no se copia y no se muestra su contenido.
 - Leer Firestore para diagnosticar está permitido. **Escribir en Firestore de producción requiere

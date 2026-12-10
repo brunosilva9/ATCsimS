@@ -28,6 +28,8 @@ const POSITION_SOURCES: Record<string, string> = {
   dependencia: 'Dependencia',
 };
 
+const sourceLabel = (source: string | undefined) => (source ? (POSITION_SOURCES[source] ?? source) : null);
+
 const LEVELS: Record<string, string> = { upper: 'Superior', lower: 'Inferior', both: 'Superior e inferior' };
 
 const coords = (lat: number | null | undefined, lon: number | null | undefined) =>
@@ -63,7 +65,7 @@ export function MapDetail({ selection, onSelect, isAdmin }: MapDetailProps) {
           ['Posición', coords(a.lat, a.lon)],
           ['Elevación', typeof a.elevationFt === 'number' ? `${a.elevationFt} ft` : null],
           ['Variación', typeof a.magneticVariationDeg === 'number' ? `${a.magneticVariationDeg}° (+ este)` : null],
-          ['Fuente', a.positionSource ? (POSITION_SOURCES[a.positionSource] ?? a.positionSource) : null],
+          ['Fuente', sourceLabel(a.positionSource)],
         ]}
         gaps={aerodromeGaps(a, { isTmaAerodrome: a.icao === tma?.aerodrome })}
         edit={isAdmin ? adminPath('aerodromes', a.icao) : null}
@@ -93,6 +95,8 @@ export function MapDetail({ selection, onSelect, isAdmin }: MapDetailProps) {
           ],
           ['MEA', f.meaFt !== null ? `${f.meaFt} ft` : null],
           ['MCL', f.mclFt !== null ? `${f.mclFt} ft` : null],
+          ['Fuente', sourceLabel(f.positionSource)],
+          ['Fuente de la declinación', sourceLabel(f.stationDeclinationSource)],
         ]}
         gaps={fixGaps(f)}
         edit={isAdmin ? adminPath('fixes', f.ident) : null}

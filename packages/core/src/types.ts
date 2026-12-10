@@ -50,6 +50,13 @@ export interface Fix {
    * que convierte sus radiales en rumbos verdaderos, y puede diferir de la variacion de hoy.
    */
   readonly stationDeclinationDeg?: number;
+  /**
+   * De donde salen la posicion y la elevacion, y la declinacion de la estacion (N-13). Van por
+   * separado porque una radioayuda puede tener la posicion de la planilla y la declinacion de
+   * OurAirports. Ausente = sin declarar (los fixes de las planillas).
+   */
+  readonly positionSource?: PositionSource;
+  readonly stationDeclinationSource?: PositionSource;
 }
 
 export interface ProcedureLeg {
@@ -202,6 +209,8 @@ export interface Runway {
   readonly thresholdLat?: number;
   readonly thresholdLon?: number;
   readonly thresholdElevationFt?: number;
+  /** De donde salen las coordenadas y la elevacion del umbral. */
+  readonly positionSource?: PositionSource;
 }
 
 // ------------------------------------------------ base que el motor no calcula
@@ -286,8 +295,9 @@ export interface Tma {
 export type AerodromeType = 'large' | 'medium' | 'small' | 'heliport' | 'seaplane';
 
 /**
- * De dónde salen la posición y la elevación (N-05). OurAirports no garantiza exactitud: la marca
- * dice qué registros hay que contrastar con el AIP antes de usarlos en un cálculo.
+ * De dónde salen la posición y la elevación de un aeródromo, un fix o un umbral (N-05, N-13), y
+ * la declinación de un VOR. OurAirports no garantiza exactitud: la marca dice qué registros hay
+ * que contrastar con el AIP antes de usarlos en un cálculo.
  */
 export type PositionSource = 'ourairports' | 'aip' | 'dependencia';
 
