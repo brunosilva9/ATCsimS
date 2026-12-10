@@ -30,7 +30,6 @@ const LINKS = [
   { to: '/exercise', label: 'Ejercicio', role: 'Alumno', hint: 'Controlar: instruir y separar', access: 'all' },
   { to: '/scenarios', label: 'Ejercicios', role: 'Instructor', hint: 'Armar, guardar y compartir', access: 'bank' },
   { to: '/runs', label: 'Corrección', role: 'Instructor', hint: 'Revisar una entrega', access: 'all' },
-  { to: '/navdata', label: 'Navegación', role: null, hint: 'Fixes, procedimientos, performance', access: 'all' },
   { to: '/map', label: 'Mapa', role: null, hint: 'Aeródromos, aerovías y fixes sobre su posición', access: 'all' },
   { to: '/strips', label: 'Strips', role: null, hint: 'La ficha aislada', access: 'all' },
   { to: '/admin', label: 'Administración', role: 'Admin', hint: 'Editar toda la base de navegación', access: 'admin' },
@@ -139,6 +138,9 @@ export function App() {
             <Route path="/scenarios" element={bank(<Scenarios />)} />
             <Route path="/scenarios/:id" element={bank(<ScenarioEditor />)} />
             <Route path="/runs" element={<Runs />} />
+            {/* Navegación salió del menú: presenta la base como lo importado de las planillas, y
+                la edición y la consulta ya están en /admin y /map. La ruta sigue respondiendo
+                hasta que N-01 la retire. */}
             <Route path="/navdata" element={<NavdataExplorer />} />
             <Route
               path="/map"

@@ -160,12 +160,13 @@ quede como si hubiera nacido directamente de las colecciones.
 3. **Código e interfaz.** Reescribir comentarios y mensajes que remiten a las planillas; por
    ejemplo, el error de `eto.ts` que pide "corregir el Excel y volver a importar", el pie del
    sitio y la etiqueta "GS de planilla" de la strip. Retirar la vista Navegación (`/navdata`,
-   `NavdataExplorer.tsx`) y su enlace en el pie: muestra la base como "lo que se importó de las
-   planillas", con columnas de origen y tiempos de planilla y la lista de exclusiones del paquete
-   `navdata`. La edición está en `/admin` y la consulta sobre la posición en `/map`; lo único que
-   hoy solo da Navegación es ver procedimientos, performance, esperas y tipos sin rol de admin, y
-   los procedimientos llegan al mapa en la etapa 2 de N-05 (decisión del usuario del 10 de
-   diciembre de 2026).
+   `NavdataExplorer.tsx`): muestra la base como "lo que se importó de las planillas", con
+   columnas de origen y tiempos de planilla y la lista de exclusiones del paquete `navdata`. La
+   edición está en `/admin` y la consulta sobre la posición en `/map`; lo único que hoy solo da
+   Navegación es ver procedimientos, performance, esperas y tipos sin rol de admin, y los
+   procedimientos llegan al mapa en la etapa 2 de N-05 (decisión del usuario del 10 de diciembre
+   de 2026). Desde esa fecha la vista está fuera del menú y del pie, pero la ruta sigue
+   respondiendo.
 4. **Pruebas.** Las pruebas del motor validan contra los tiempos de las planillas y el paquete
    `@brunosilva9/atcsims-navdata` importa los JSON derivados de ellas. Sustituirlos por fixtures propios del
    repositorio, con valores esperados revisados.
@@ -264,7 +265,7 @@ documento, se corrigieron en Firestore los registros cuyo valor correcto estaba 
 Después, `checkIntegrity` sobre Firestore da solo los dos fallos de EROLO8A y VENTANAS1D, y ningún
 procedimiento queda con tramos sin secuencia.
 
-**Criterios de aceptación.** Todos los registros de la tabla corregidos y verificados en Navegación,
+**Criterios de aceptación.** Todos los registros de la tabla corregidos y verificados en `/admin`,
 y una nueva auditoría (skill `firestore-auditoria`) sin campos obligatorios vacíos en `fixes` ni en
 `procedures`.
 

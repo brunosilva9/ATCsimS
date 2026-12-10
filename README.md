@@ -56,7 +56,7 @@ Firestore, en [`firestore.rules`](firestore.rules).
 | `/scenarios/:id` | Instructor | Armar el ejercicio y ver los conflictos que genera |
 | `/exercise` | Alumno | Trabajar el ejercicio, en práctica o en prueba |
 | `/runs` | Instructor | Cargar la entrega del alumno y corregirla |
-| `/navdata` | Ambos | Qué se importó de las planillas |
+| `/navdata` | Ambos | Qué se importó de las planillas. Fuera del menú; se retira en N-01 |
 | `/map` | Todos | Aeródromos, aerovías y fixes sobre el mapa, con lo que le falta a cada uno (N-05) |
 | `/print` | Ambos | Las strips en A4 apaisado para escribir encima, o en Excel |
 | `/admin` | Admin | Editar toda la base de navegación, directo en Firestore, y exportarla a Excel |

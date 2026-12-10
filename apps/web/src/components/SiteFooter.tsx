@@ -13,7 +13,6 @@
  */
 
 import { useMemo } from 'react';
-import { Link } from 'react-router-dom';
 
 import { PROVISIONAL_SOURCE } from '@brunosilva9/atcsims-core';
 
@@ -91,9 +90,6 @@ export function SiteFooter() {
           <p className={styles.warnLine}>
             Las mínimas de separación en ruta son <strong>provisionales</strong> y no son dato de
             la dependencia: {PROVISIONAL_SOURCE}.
-          </p>
-          <p className={styles.meta}>
-            <Link to="/navdata">Ver todo lo que se importó</Link>
           </p>
         </section>
       </div>

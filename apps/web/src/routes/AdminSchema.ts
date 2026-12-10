@@ -406,7 +406,7 @@ export const ADMIN_SCHEMAS: readonly CollectionSchema[] = [
       contains:
         'Puntos de notificación: designador, nombre, tipo, coordenadas, alcance (TMA o ruta), elevación, MEA y MCL. Un punto DME trae además su radioayuda, el radial magnético y la distancia; una radioayuda VOR, la declinación de su estación.',
       usedFor:
-        'Las coordenadas miden la distancia de un directo: sin ellas, el directo se rechaza. El alcance TMA marca dónde rige la separación radar en la detección de conflictos. El simulador radar dibuja los fixes con coordenadas en su mapa. Elevación, MEA y MCL solo se consultan en Navegación.',
+        'Las coordenadas miden la distancia de un directo: sin ellas, el directo se rechaza. El alcance TMA marca dónde rige la separación radar en la detección de conflictos. El mapa y el simulador radar dibujan los fixes con coordenadas. Elevación, MEA y MCL no entran en ningún cálculo; MEA y MCL se consultan en la ficha del fix en el mapa.',
       onEdit:
         'Un cambio de coordenadas o de alcance se aplica a los ejercicios al abrirlos. Tipo y alcance son obligatorios. No se puede guardar un designador que deje sin fix a un procedimiento, una aerovía o una espera. En un punto DME sin coordenadas, la posición se calcula al guardar con la coordenada y la declinación de su radioayuda; para recalcularla, se vacían latitud y longitud.',
       relations: [
@@ -496,7 +496,7 @@ export const ADMIN_SCHEMAS: readonly CollectionSchema[] = [
       contains:
         'Aerovías con su secuencia de fixes y sus niveles: superior, inferior o ambos.',
       usedFor:
-        'Se consultan en Navegación. El motor no las usa: el recorrido de cada vuelo sale de su procedimiento.',
+        'Se consultan en el mapa. El motor no las usa: el recorrido de cada vuelo sale de su procedimiento.',
       onEdit:
         'No cambia ningún cálculo. No se puede guardar una aerovía con un fix que no existe.',
       relations: [
