@@ -158,9 +158,14 @@ quede como si hubiera nacido directamente de las colecciones.
    `sourceTotalTimeMin`) a nombres neutros, con migración de los documentos de Firestore. Revisar
    los textos de `_review` que citan hojas.
 3. **Código e interfaz.** Reescribir comentarios y mensajes que remiten a las planillas; por
-   ejemplo, el error de `eto.ts` que pide "corregir el Excel y volver a importar", el
-   encabezado de Navegación ("Lo que se importó de las planillas"), el pie del sitio y la
-   etiqueta "GS de planilla" de la strip.
+   ejemplo, el error de `eto.ts` que pide "corregir el Excel y volver a importar", el pie del
+   sitio y la etiqueta "GS de planilla" de la strip. Retirar la vista Navegación (`/navdata`,
+   `NavdataExplorer.tsx`) y su enlace en el pie: muestra la base como "lo que se importó de las
+   planillas", con columnas de origen y tiempos de planilla y la lista de exclusiones del paquete
+   `navdata`. La edición está en `/admin` y la consulta sobre la posición en `/map`; lo único que
+   hoy solo da Navegación es ver procedimientos, performance, esperas y tipos sin rol de admin, y
+   los procedimientos llegan al mapa en la etapa 2 de N-05 (decisión del usuario del 10 de
+   diciembre de 2026).
 4. **Pruebas.** Las pruebas del motor validan contra los tiempos de las planillas y el paquete
    `@brunosilva9/atcsims-navdata` importa los JSON derivados de ellas. Sustituirlos por fixtures propios del
    repositorio, con valores esperados revisados.
@@ -290,10 +295,12 @@ inferiores con su designador, fixes por tipo (los del TMA resaltados, porque el 
 polígono en la base), aeródromos por tamaño, capas, la ficha de cada registro con lo que le falta
 (`completeness.ts` en `core`) y las listas de fixes y aeródromos sin posición y de aerovías
 cortadas, con acceso a su registro en `/admin` (`?coleccion=…&registro=…`). Una aerovía se corta
-donde falta un fix, sin unir a sus vecinos. `tools/import-ourairports.mjs` está listo; su
-simulación del 9 de diciembre completa 47 de los 48 aeródromos (ZZZZ no es un aeródromo) y crea
-120 chilenos. Falta ejecutarlo con `--write`, que escribe en producción y espera la confirmación
-del usuario.
+donde falta un fix, sin unir a sus vecinos. El 10 de diciembre de 2026, con
+confirmación del usuario, `tools/import-ourairports.mjs --write` completó 47 de los 48
+aeródromos (ZZZZ no es un aeródromo) y creó 120 chilenos con código OACI, todos con
+`positionSource: 'ourairports'`; el respaldo de los 47 documentos previos quedó en
+`tools/backups/`. Firestore tiene 167 de 168 aeródromos con posición. Falta revisar la vista en
+el navegador con los aeródromos cargados.
 
 ### N-13 · Datos de vigilancia radar del TMA
 
@@ -356,8 +363,13 @@ longitud, radial y variación controlado al guardar. En un punto DME sin coorden
 calcula con la coordenada y la declinación de su radioayuda (`dmeFixPosition` en `core`, sobre la
 misma esfera que mide los directos), y no guarda si falta alguna de las dos. La revisión de
 integridad (`core` y `tools/validate.js`) rechaza un punto DME con datos a medias o una radioayuda
-inexistente, y avisa si la posición guardada se aleja más de 0,5 NM de la calculada. Falta cargar
-los datos (puntos 1 a 5).
+inexistente, y avisa si la posición guardada se aleja más de 0,5 NM de la calculada.
+
+El punto 2 quedó cubierto por el importador de OurAirports (N-05) el 10 de diciembre de 2026: SCEL
+tiene latitud, longitud y elevación (1555 ft) con `positionSource: 'ourairports'`. Si el radar
+necesita el punto de referencia publicado en el AIP (AD 2.2), se reemplaza desde `/admin`. Faltan
+los puntos 1, 3, 4 y 5: antenas, umbrales, variación magnética de SCEL, los 7 waypoints y los 10
+puntos DME con la declinación de sus estaciones.
 
 ### N-15 · Callsign radiotelefónico de los operadores
 
