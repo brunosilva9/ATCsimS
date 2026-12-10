@@ -738,11 +738,11 @@ export const ADMIN_SCHEMAS: readonly CollectionSchema[] = [
     definition: {
       impact: 'armado',
       contains:
-        'Operadores por prefijo OACI de indicativo, con nombre, país y designador radiotelefónico (Doc 8585 de OACI: «LAN», «SKY»).',
+        'Operadores por prefijo OACI de indicativo, con nombre, país y callsign radiotelefónico: el designador del Doc 8585 de OACI con que se llama al vuelo por radio («SKY» para SKU, «SPEEDBIRD» para BAW).',
       usedFor:
-        'La lista de operadores al crear un vuelo nuevo en el editor de ejercicios. El designador radiotelefónico no lo usa ATCsimS: con él la voz del simulador radar dice el indicativo; sin él, lo deletrea.',
+        'La lista de operadores al crear un vuelo nuevo en el editor de ejercicios. El callsign se imprime en las strips junto al código SSR, y con él la voz del simulador radar dice el indicativo; sin él, la strip muestra solo el indicativo escrito y el radar lo deletrea.',
       onEdit:
-        'Cambia las opciones del formulario. No cambia horas. El simulador radar toma el designador al cargar la base.',
+        'Cambia las opciones del formulario y el callsign de las strips. No cambia horas. El simulador radar toma el callsign al cargar la base.',
       relations: [
         { collection: 'sampleFlights', how: 'El prefijo de cada indicativo.' },
         { collection: 'flightRoutes', how: 'El operador de cada ruta fija.' },
@@ -753,7 +753,7 @@ export const ADMIN_SCHEMAS: readonly CollectionSchema[] = [
       tx('icaoPrefix', 'Prefijo OACI'),
       tx('name', 'Nombre'),
       tx('country', 'País', { nullable: true }),
-      tx('telephony', 'Designador radiotelefónico', { nullable: true, optional: true }),
+      tx('telephony', 'Callsign (designador radiotelefónico)', { nullable: true, optional: true }),
     ],
   },
   {

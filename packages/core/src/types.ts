@@ -230,8 +230,10 @@ export interface Operator {
   readonly name: string;
   readonly country: string | null;
   /**
-   * Designador radiotelefonico del Doc 8585 de OACI («LAN», «SKY»), con que se dice el indicativo
-   * por radio (N-15). Lo usa la voz del simulador radar. Ausente = sin cargar.
+   * Callsign radiotelefonico: el designador del Doc 8585 de OACI («LAN», «SKY») con que se dice el
+   * indicativo por radio (N-15). Lo imprimen las strips y lo dice la voz del simulador radar. Se
+   * llama `telephony` y no `callSign` para no confundirlo con `Flight.callsign`, el indicativo
+   * escrito (SKU101). Ausente = sin cargar.
    */
   readonly telephony?: string;
 }

@@ -26,7 +26,7 @@ import { formatHhmm } from '@brunosilva9/atcsims-core';
 import type { ExamEntry, Flight } from '@brunosilva9/atcsims-core';
 import { isGiven } from '@brunosilva9/atcsims-core';
 
-import { Hhmm, LevelBadge } from './StripPrimitives.js';
+import { Hhmm, LevelBadge, TelephonyTag } from './StripPrimitives.js';
 import styles from './ExamStrip.module.css';
 
 export interface ExamStripProps {
@@ -79,6 +79,7 @@ export function ExamStrip({ flight, variant, entries, onChange, route }: ExamStr
         <div className={styles.identRow}>
           <span className={styles.identKey}>A:</span>
           <span className={styles.ssr}>{flight.ssr}</span>
+          <TelephonyTag callsign={flight.callsign} />
         </div>
         <div className={styles.identRow}>
           <span>{flight.icaoType}</span>

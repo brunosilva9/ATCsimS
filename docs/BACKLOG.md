@@ -358,18 +358,22 @@ integridad (`core` y `tools/validate.js`) rechaza un punto DME con datos a media
 inexistente, y avisa si la posición guardada se aleja más de 0,5 NM de la calculada. Falta cargar
 los datos (puntos 1 a 5).
 
-### N-15 · Designador radiotelefónico de los operadores
+### N-15 · Callsign radiotelefónico de los operadores
 
-**Contexto.** La voz del simulador radar dice el indicativo de cada vuelo. Sin el designador
-radiotelefónico (Doc 8585 de OACI: «LAN», «SKY») solo puede deletrear el código OACI del operador.
-Los 36 operadores de Firestore tienen prefijo, nombre y país, pero no designador.
+**Contexto.** La voz del simulador radar dice el indicativo de cada vuelo, y las strips lo imprimen.
+Sin el callsign radiotelefónico (designador del Doc 8585 de OACI: «LAN», «SKY») el radar solo puede
+deletrear el código OACI del operador. Los 36 operadores de Firestore tienen prefijo, nombre y
+país, pero no callsign.
 
-**Alcance.** Campo `telephony` en `operators`, opcional y editable desde `/admin`.
+**Alcance.** Campo `telephony` en `operators`, opcional y editable desde `/admin`, que imprimen las
+strips de ATCsimS y dice la voz del radar. El campo conserva el nombre `telephony` (decisión del 9
+de diciembre de 2026): un `callSign` en `operators` se confundiría con `callsign` de los vuelos.
 
 **Criterios de aceptación.** Los operadores de los vuelos de ejemplo tienen su designador cargado.
 
-**Avance.** El campo está en `/admin` (Operadores › Designador radiotelefónico), en el tipo
-`Operator` y en `data/README.md`. Falta cargar los designadores. Revisión de Firestore del 8 de
+**Avance.** El campo está en `/admin` (Operadores › Callsign), en el tipo `Operator` y en
+`data/README.md`. Las strips de práctica, prueba e impresión lo muestran junto al código SSR
+(`telephonyDesignator` en `core`). Falta cargar los callsigns. Revisión de Firestore del 8 de
 diciembre de 2026: los 211 vuelos de ejemplo usan 34 prefijos de indicativo (los otros 47 son
 matrículas o indicativos sin prefijo OACI); 30 están en `operators` y 4 no (LAP, QTR, THY y UPS), y
 hay que crearlos antes de cargarles el designador. El campo `operator` de `sampleFlights` mezcla

@@ -62,7 +62,7 @@ describe('omitEmptyOptionals', () => {
   });
 });
 
-describe('designador radiotelefónico de los operadores (N-15)', () => {
+describe('callsign radiotelefónico de los operadores (N-15)', () => {
   const operators = schemaFor('operators')!;
 
   it('se edita desde /admin y, vacío, no se guarda', () => {

@@ -1,6 +1,7 @@
 import { type ReactElement, Suspense, lazy, useEffect } from 'react';
 import { NavLink, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 
+import { OperatorsContext } from './components/OperatorsContext.js';
 import { SiteFooter } from './components/SiteFooter.js';
 import { Admin } from './routes/Admin.js';
 import { Exercise } from './routes/Exercise.js';
@@ -39,7 +40,7 @@ const LINKS = [
 export function App() {
   const { pathname } = useLocation();
   const { user, loading, signOut } = useAuthStore();
-  const { status: navdataStatus, error: navdataError, loadAll } = useNavdataStore();
+  const { status: navdataStatus, error: navdataError, loadAll, operators } = useNavdataStore();
   const { role, loading: roleLoading, load: loadRole, clear: clearRole } = useRoleStore();
 
   useEffect(() => {
@@ -89,76 +90,80 @@ export function App() {
 
   if (bare) {
     return (
-      <Routes>
-        <Route path="/print" element={<Print />} />
-      </Routes>
+      <OperatorsContext.Provider value={operators}>
+        <Routes>
+          <Route path="/print" element={<Print />} />
+        </Routes>
+      </OperatorsContext.Provider>
     );
   }
 
   return (
-    <div className={styles.shell}>
-      <header className={styles.header}>
-        <div className={styles.brand}>
-          <img className={styles.logo} src="./logo.png" alt="ATC Chile" width={64} height={48} />
-          <div>
-            <h1 className={styles.title}>ATCsimS</h1>
-            <p className={styles.subtitle}>
-              Simulador de ejercicios APP/ACC — TMA Santiago, configuración SUR
-            </p>
+    <OperatorsContext.Provider value={operators}>
+      <div className={styles.shell}>
+        <header className={styles.header}>
+          <div className={styles.brand}>
+            <img className={styles.logo} src="./logo.png" alt="ATC Chile" width={64} height={48} />
+            <div>
+              <h1 className={styles.title}>ATCsimS</h1>
+              <p className={styles.subtitle}>
+                Simulador de ejercicios APP/ACC — TMA Santiago, configuración SUR
+              </p>
+            </div>
           </div>
-        </div>
-        <nav className={styles.nav}>
-          {LINKS.filter((link) => canSee(link.access)).map((link) => (
-            <NavLink
-              key={link.to}
-              to={link.to}
-              title={link.hint}
-              className={({ isActive }) => (isActive ? styles.navLinkActive : styles.navLink)}
-            >
-              {link.label}
-              {link.role !== null ? <span className={styles.role}>{link.role}</span> : null}
-            </NavLink>
-          ))}
-        </nav>
-        <div className={styles.account}>
-          <span className={styles.accountEmail}>{user.email}</span>
-          <button type="button" className={styles.signOut} onClick={() => void signOut()}>
-            Cerrar sesión
-          </button>
-        </div>
-      </header>
+          <nav className={styles.nav}>
+            {LINKS.filter((link) => canSee(link.access)).map((link) => (
+              <NavLink
+                key={link.to}
+                to={link.to}
+                title={link.hint}
+                className={({ isActive }) => (isActive ? styles.navLinkActive : styles.navLink)}
+              >
+                {link.label}
+                {link.role !== null ? <span className={styles.role}>{link.role}</span> : null}
+              </NavLink>
+            ))}
+          </nav>
+          <div className={styles.account}>
+            <span className={styles.accountEmail}>{user.email}</span>
+            <button type="button" className={styles.signOut} onClick={() => void signOut()}>
+              Cerrar sesión
+            </button>
+          </div>
+        </header>
 
-      <main className={styles.main}>
-        <Routes>
-          <Route path="/" element={<Navigate to="/exercise" replace />} />
-          <Route path="/exercise" element={<Exercise />} />
-          <Route path="/scenarios" element={bank(<Scenarios />)} />
-          <Route path="/scenarios/:id" element={bank(<ScenarioEditor />)} />
-          <Route path="/runs" element={<Runs />} />
-          <Route path="/navdata" element={<NavdataExplorer />} />
-          <Route
-            path="/map"
-            element={
-              <Suspense fallback={<p>Cargando el mapa…</p>}>
-                <AirspaceMap />
-              </Suspense>
-            }
-          />
-          <Route path="/strips" element={<StripGallery />} />
-          <Route path="/admin" element={adminOnly(<Admin />)} />
-          <Route
-            path="/backlog"
-            element={adminOnly(
-              <Suspense fallback={null}>
-                <Backlog />
-              </Suspense>
-            )}
-          />
-          <Route path="*" element={<Navigate to="/exercise" replace />} />
-        </Routes>
-      </main>
+        <main className={styles.main}>
+          <Routes>
+            <Route path="/" element={<Navigate to="/exercise" replace />} />
+            <Route path="/exercise" element={<Exercise />} />
+            <Route path="/scenarios" element={bank(<Scenarios />)} />
+            <Route path="/scenarios/:id" element={bank(<ScenarioEditor />)} />
+            <Route path="/runs" element={<Runs />} />
+            <Route path="/navdata" element={<NavdataExplorer />} />
+            <Route
+              path="/map"
+              element={
+                <Suspense fallback={<p>Cargando el mapa…</p>}>
+                  <AirspaceMap />
+                </Suspense>
+              }
+            />
+            <Route path="/strips" element={<StripGallery />} />
+            <Route path="/admin" element={adminOnly(<Admin />)} />
+            <Route
+              path="/backlog"
+              element={adminOnly(
+                <Suspense fallback={null}>
+                  <Backlog />
+                </Suspense>
+              )}
+            />
+            <Route path="*" element={<Navigate to="/exercise" replace />} />
+          </Routes>
+        </main>
 
-      <SiteFooter />
-    </div>
+        <SiteFooter />
+      </div>
+    </OperatorsContext.Provider>
   );
 }

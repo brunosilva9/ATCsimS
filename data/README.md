@@ -140,10 +140,12 @@ niveles se crearon sin valores (`data/category-performance.json`, no sale de nin
 los completa el ATC: **una categoría con algún valor vacío no se usa**, y sus vuelos siguen con la
 tabla de jet declarando el supuesto.
 
-`operators` tiene en Firestore el campo opcional `telephony`: el designador radiotelefónico del
-Doc 8585 de OACI («LAN», «SKY»), con que se dice el indicativo por radio (N-15). No sale de ninguna
-planilla: se carga desde `/admin`, y un operador sin designador no lo tiene en el documento.
-ATCsimS no lo usa; lo lee la voz del simulador radar, que sin él deletrea el código OACI.
+`operators` tiene en Firestore el campo opcional `telephony`, el callsign radiotelefónico: el
+designador del Doc 8585 de OACI («LAN», «SKY») con que se llama al vuelo por radio (N-15). En
+`/admin` aparece como «Callsign (designador radiotelefónico)». No sale de ninguna planilla: se
+carga desde `/admin`, y un operador sin callsign no lo tiene en el documento. Las strips de ATCsimS
+lo imprimen junto al código SSR (`telephonyDesignator` en `core`) y la voz del simulador radar lo
+dice; sin él, la strip muestra solo el indicativo escrito y el radar deletrea el código OACI.
 
 **Datos de vigilancia (N-13).** El simulador radar lee de Firestore estos campos opcionales, que no
 salen de ninguna planilla y se cargan desde `/admin` (un dato sin cargar no está en el documento):

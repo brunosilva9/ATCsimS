@@ -58,3 +58,20 @@
   text-decoration: line-through;
   text-decoration-thickness: 1.5px;
 }
+
+/*
+ * Callsign radiotelefónico, impreso por el sistema como el resto de la identificación. Uno largo
+ * («AEROLINEAS ARGENTINAS») se corta con puntos suspensivos y queda entero en el tooltip, para no
+ * ensanchar la casilla de identificación, que tiene ancho fijo.
+ */
+.telephony {
+  max-width: 76px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--ink);
+}

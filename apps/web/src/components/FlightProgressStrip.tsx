@@ -24,7 +24,7 @@
 import type { Flight, FlightLeg } from '@brunosilva9/atcsims-core';
 import { CATEGORY_LABEL, formatHhmm } from '@brunosilva9/atcsims-core';
 
-import { Hhmm, LevelBadge } from './StripPrimitives.js';
+import { Hhmm, LevelBadge, TelephonyTag } from './StripPrimitives.js';
 import styles from './FlightProgressStrip.module.css';
 
 /** De donde salio la GS de un tramo, en el mismo orden de precedencia que el motor. */
@@ -187,6 +187,7 @@ export function FlightProgressStrip(props: FlightProgressStripProps) {
         <div className={styles.identRow}>
           <span className={styles.identKey}>A:</span>
           <span className={styles.ssr}>{flight.ssr}</span>
+          <TelephonyTag callsign={flight.callsign} />
         </div>
         <div className={styles.identRow}>
           <span>{flight.icaoType}</span>

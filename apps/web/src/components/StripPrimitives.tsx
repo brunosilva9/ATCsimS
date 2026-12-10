@@ -7,6 +7,7 @@
 
 import { formatHhmm, splitHhmm } from '@brunosilva9/atcsims-core';
 
+import { useTelephony } from './OperatorsContext.js';
 import styles from './StripPrimitives.module.css';
 
 export type TimeTone = 'printed' | 'pen' | 'struck';
@@ -48,5 +49,20 @@ export function LevelBadge({
 }) {
   return (
     <span className={superseded ? styles.levelStruck : styles.level}>{levelLabel(valueFt)}</span>
+  );
+}
+
+/**
+ * Callsign radiotelefónico del vuelo («SKY» para SKU101), impreso junto al código SSR: es como se
+ * llama al vuelo por radio, y el controlador lo lee en la strip sin tener que recordarlo (N-15).
+ * Si el operador no lo tiene cargado no se escribe nada: la strip no inventa un nombre.
+ */
+export function TelephonyTag({ callsign }: { readonly callsign: string }) {
+  const designator = useTelephony(callsign);
+  if (designator === null) return null;
+  return (
+    <span className={styles.telephony} title={`Callsign radiotelefónico: ${designator}`}>
+      {designator}
+    </span>
   );
 }

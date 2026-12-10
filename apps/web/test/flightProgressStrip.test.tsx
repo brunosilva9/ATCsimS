@@ -11,10 +11,11 @@ import { createElement } from 'react';
 import { renderToString } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 
-import { formatHhmm } from '@brunosilva9/atcsims-core';
+import { formatHhmm, type Operator } from '@brunosilva9/atcsims-core';
 import { findProcedure, holdings, performance } from '@brunosilva9/atcsims-navdata';
 
 import { FlightProgressStrip } from '../src/components/FlightProgressStrip.js';
+import { OperatorsContext } from '../src/components/OperatorsContext.js';
 import { buildSampleScenario } from '../src/scenarios/sample.js';
 
 const { scenario } = buildSampleScenario({ findProcedure, holdings, performance });
@@ -133,5 +134,29 @@ describe('FlightProgressStrip — estimada revisada', () => {
     expect(entryBox).toContain('_printed_');
     expect(entryBox).not.toContain('_pen_');
     expect(entryBox).not.toContain('_struck_');
+  });
+});
+
+describe('FlightProgressStrip — callsign radiotelefónico (N-15)', () => {
+  const withOperators = (operators: readonly Operator[]) =>
+    renderToString(
+      createElement(
+        OperatorsContext.Provider,
+        { value: operators },
+        createElement(FlightProgressStrip, { flight, variant: 'APP' })
+      )
+    );
+
+  it('imprime el callsign del operador junto al código SSR', () => {
+    const html = withOperators([{ icaoPrefix: 'LAN', name: 'LATAM Airlines Chile', country: 'Chile', telephony: 'LAN CHILE' }]);
+    const ssrAt = html.indexOf('_ssr_');
+    const tagAt = html.indexOf('_telephony_');
+    expect(tagAt).toBeGreaterThan(ssrAt);
+    expect(html).toContain('LAN CHILE');
+  });
+
+  it('sin callsign cargado, o sin operadores, no escribe nada en su lugar', () => {
+    expect(withOperators([{ icaoPrefix: 'LAN', name: 'LATAM Airlines Chile', country: 'Chile' }])).not.toContain('_telephony_');
+    expect(render(flight)).not.toContain('_telephony_');
   });
 });
