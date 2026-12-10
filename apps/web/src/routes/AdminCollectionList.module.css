@@ -66,6 +66,11 @@
   border-bottom: none;
 }
 
+/* La fila que se acaba de editar: al volver del formulario se ve donde quedo. */
+.rowFocus td {
+  background: var(--accent-soft);
+}
+
 .ident {
   font-family: var(--font-data);
   font-weight: 600;

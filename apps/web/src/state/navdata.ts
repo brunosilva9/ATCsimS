@@ -171,7 +171,11 @@ export const useNavdataStore = create<NavdataState>((set, get) => ({
   ...EMPTY,
 
   loadAll: async () => {
-    set({ status: 'loading', error: null });
+    // Con la base ya cargada es una recarga despues de guardar en /admin: los datos se cambian en
+    // su lugar. Pasar por 'loading' hacia que App mostrara la pantalla de carga, desmontando
+    // /admin, que volvia a la primera pestaña y al principio de la lista.
+    const refreshing = get().status === 'ready';
+    if (!refreshing) set({ status: 'loading', error: null });
     try {
       const [
         rawFixes,
@@ -261,10 +265,10 @@ export const useNavdataStore = create<NavdataState>((set, get) => ({
         approachFixes,
       });
     } catch (err) {
-      set({
-        status: 'error',
-        error: err instanceof Error ? err.message : 'No se pudo cargar la base de navegación.',
-      });
+      const message = err instanceof Error ? err.message : 'No se pudo cargar la base de navegación.';
+      // Una recarga fallida deja la base anterior en pantalla y se lo dice a quien la pidio.
+      if (refreshing) throw new Error(`No se pudo recargar la base: ${message}`);
+      set({ status: 'error', error: message });
     }
   },
 

@@ -3,7 +3,7 @@
  * registro lo arma AdminRecordForm.tsx segun el mismo CollectionSchema.
  */
 
-import { useMemo, useState } from 'react';
+import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 
 import { useNavdataStore } from '../state/navdata.js';
 import type { NavdataState } from '../state/navdata.js';
@@ -54,10 +54,51 @@ function matches(record: Draft, needle: string): boolean {
 
 type Sort = 'default' | 'recent' | 'oldest';
 
-export function AdminCollectionList({ schema }: { readonly schema: CollectionSchema }) {
+export interface AdminCollectionListProps {
+  readonly schema: CollectionSchema;
+  /** ID de documento que se abre al entrar (`&registro=` en la direccion). */
+  readonly openId?: string | null;
+  /** Se cerro el formulario: quien abrio el registro por la direccion lo saca de ella. */
+  readonly onRecordClosed?: () => void;
+}
+
+export function AdminCollectionList({ schema, openId = null, onRecordClosed }: AdminCollectionListProps) {
   const navdata = useNavdataStore();
   const rows = useMemo(() => rowsFor(schema, navdata), [schema, navdata]);
-  const [editing, setEditing] = useState<Editing>({ kind: 'list' });
+  const [editing, setEditing] = useState<Editing>(() => {
+    const record = openId === null ? undefined : rows.find((r) => computeDocId(schema, r) === openId);
+    return record === undefined ? { kind: 'list' } : { kind: 'edit', record };
+  });
+  // El formulario reemplaza a la lista; al cerrarlo se vuelve a donde estaba y se marca la fila
+  // editada, en vez de dejar a quien edita al principio de una lista de cien registros.
+  const scrollBack = useRef<number | null>(null);
+  const [focusId, setFocusId] = useState<string | null>(null);
+  const focusRow = useRef<HTMLTableRowElement | null>(null);
+  const wrap = useRef<HTMLDivElement | null>(null);
+
+  const open = (next: Editing) => {
+    scrollBack.current = window.scrollY;
+    setEditing(next);
+  };
+  const close = (savedId?: string) => {
+    setFocusId(savedId ?? (editing.kind === 'edit' ? computeDocId(schema, editing.record) : null));
+    setEditing({ kind: 'list' });
+    onRecordClosed?.();
+  };
+
+  useLayoutEffect(() => {
+    if (editing.kind !== 'list') {
+      // Abajo en la lista, el formulario quedaba fuera de la vista.
+      wrap.current?.scrollIntoView({ block: 'start' });
+      return;
+    }
+    if (scrollBack.current !== null) {
+      window.scrollTo(0, scrollBack.current);
+      scrollBack.current = null;
+    }
+    // Una fila nueva o renombrada puede estar en otro lugar de la lista.
+    focusRow.current?.scrollIntoView({ block: 'nearest' });
+  }, [editing, focusId]);
   const [query, setQuery] = useState('');
   const [sort, setSort] = useState<Sort>('default');
   const needle = query.trim().toUpperCase();
@@ -72,18 +113,20 @@ export function AdminCollectionList({ schema }: { readonly schema: CollectionSch
 
   if (editing.kind !== 'list') {
     return (
-      <AdminRecordForm
-        schema={schema}
-        initial={editing.kind === 'edit' ? editing.record : null}
-        onClose={() => setEditing({ kind: 'list' })}
-      />
+      <div ref={wrap}>
+        <AdminRecordForm
+          schema={schema}
+          initial={editing.kind === 'edit' ? editing.record : null}
+          onClose={close}
+        />
+      </div>
     );
   }
 
   const canCreate = schema.collection !== 'tma' || rows.length === 0;
 
   return (
-    <div className={styles.wrap}>
+    <div className={styles.wrap} ref={wrap}>
       <div className={shared.sectionHead}>
         <label className={styles.search} htmlFor="admin-search">
           <span className={styles.searchLabel}>Buscar</span>
@@ -104,7 +147,7 @@ export function AdminCollectionList({ schema }: { readonly schema: CollectionSch
           </select>
         </label>
         {canCreate ? (
-          <button type="button" className={styles.primary} onClick={() => setEditing({ kind: 'new' })}>
+          <button type="button" className={styles.primary} onClick={() => open({ kind: 'new' })}>
             Nuevo
           </button>
         ) : null}
@@ -120,8 +163,13 @@ export function AdminCollectionList({ schema }: { readonly schema: CollectionSch
           <tbody>
             {visible.map((record) => {
               const id = computeDocId(schema, record);
+              const focused = id === focusId;
               return (
-                <tr key={id}>
+                <tr
+                  key={id}
+                  ref={focused ? focusRow : undefined}
+                  className={focused ? styles.rowFocus : undefined}
+                >
                   <td className={styles.ident}>{id}</td>
                   <td className={styles.summary}>{summaryOf(schema, record)}</td>
                   <td className={styles.summary}>{formatUpdatedAt(record.updatedAt)}</td>
@@ -129,7 +177,7 @@ export function AdminCollectionList({ schema }: { readonly schema: CollectionSch
                     <button
                       type="button"
                       className={styles.link}
-                      onClick={() => setEditing({ kind: 'edit', record })}
+                      onClick={() => open({ kind: 'edit', record })}
                     >
                       Editar
                     </button>

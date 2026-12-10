@@ -256,7 +256,8 @@ export interface AdminRecordFormProps {
   readonly schema: CollectionSchema;
   /** null = registro nuevo. */
   readonly initial: Draft | null;
-  readonly onClose: () => void;
+  /** Con el ID del documento guardado, que puede ser otro si cambio su identificador. */
+  readonly onClose: (savedId?: string) => void;
 }
 
 export function AdminRecordForm({ schema, initial, onClose }: AdminRecordFormProps) {
@@ -328,7 +329,7 @@ export function AdminRecordForm({ schema, initial, onClose }: AdminRecordFormPro
         await deleteDoc(doc(db, schema.collection, originalId));
       }
       await useNavdataStore.getState().loadAll();
-      onClose();
+      onClose(docId);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'No se pudo guardar.');
     } finally {
@@ -403,7 +404,7 @@ export function AdminRecordForm({ schema, initial, onClose }: AdminRecordFormPro
         <button type="submit" className={styles.primary} disabled={saving}>
           {saving ? 'Guardando…' : 'Guardar'}
         </button>
-        <button type="button" className={styles.secondary} onClick={onClose} disabled={saving}>
+        <button type="button" className={styles.secondary} onClick={() => onClose()} disabled={saving}>
           Cancelar
         </button>
         {initial !== null ? (

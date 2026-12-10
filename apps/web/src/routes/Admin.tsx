@@ -7,9 +7,12 @@
  * Firestore pasa a ser la base VIVA a partir de este panel: data/*.json y el Excel siguen siendo
  * el import original, pero volver a correr `npm run data:firestore` PISA cualquier edicion hecha
  * aca. Ver data/README.md.
+ *
+ * La pestaña va en la direccion (`#/admin?coleccion=aerodromes`): sobrevive a un F5 y otra
+ * pantalla puede abrir un registro con `&registro=SCEL`, como hace el mapa con un fix sin ubicar.
  */
 
-import { useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 
 import { AdminCollectionList } from './AdminCollectionList.js';
 import { AdminDefinition } from './AdminDefinition.js';
@@ -18,8 +21,11 @@ import shared from './shared.module.css';
 import styles from './Admin.module.css';
 
 export function Admin() {
-  const [tab, setTab] = useState(ADMIN_SCHEMAS[0]!.collection);
-  const schema = ADMIN_SCHEMAS.find((s) => s.collection === tab) ?? ADMIN_SCHEMAS[0]!;
+  const [params, setParams] = useSearchParams();
+  const schema = ADMIN_SCHEMAS.find((s) => s.collection === params.get('coleccion')) ?? ADMIN_SCHEMAS[0]!;
+  const tab = schema.collection;
+  // replace: cambiar de pestaña no deja una entrada por pestaña en el historial del navegador.
+  const setTab = (collection: string) => setParams({ coleccion: collection }, { replace: true });
 
   return (
     <div className={shared.page}>
@@ -54,7 +60,12 @@ export function Admin() {
       <AdminDefinition schema={schema} onOpen={setTab} />
 
       {/* key fuerza a reiniciar la busqueda y cerrar cualquier edicion abierta al cambiar de tab */}
-      <AdminCollectionList key={schema.collection} schema={schema} />
+      <AdminCollectionList
+        key={schema.collection}
+        schema={schema}
+        openId={params.get('registro')}
+        onRecordClosed={() => setTab(tab)}
+      />
     </div>
   );
 }
