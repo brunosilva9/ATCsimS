@@ -75,7 +75,11 @@ interviene hoy en el cálculo.
   DAP561: DH8A, DH8B, DH8C o DH8D) y `B707` (ROCA: B701 o B703).
 
 **Avance.** Implementados los puntos 1, 2, 3, 4, 6 y 7, y el punto 5 salvo los 4 códigos de la
-decisión pendiente. Falta la revisión del ATC.
+decisión pendiente. El 11 de diciembre de 2026 el ATC revisó en `/admin` los 56 tipos de aeronave:
+todos tienen velocidad mínima y máxima. Quedan los 4 códigos de la decisión pendiente, que siguen
+en 6 vuelos de ejemplo (DAP560 y DAP561, JAT151, ROCA, UAE606 y UAL990), y dos tipos sin fila en
+`aircraftTypes` que usan vuelos nuevos: C650 (CCDAC) y FA7X (N700FN), los dos designadores OACI
+válidos.
 
 ### N-07 (M-04) · Performance por categoría de aeronave
 
@@ -130,9 +134,13 @@ SID asciende con el régimen de la tabla, sea un B738 o un C172.
 - La categoría de cada tipo es el tipo de motor de su designador en el Doc 8643 de OACI (J, T o P).
 
 **Avance.** Implementados los puntos 1 a 6. En Firestore: reglas aplicadas, 11 niveles creados sin
-valores y categoría asignada a los 46 tipos (28 jet, 13 turbohélice y 5 pistón). Mientras falten
-los 22 valores, los turbohélice y los pistón se calculan con la tabla de jet y el motor lo declara
-como supuesto. Pendiente: la validación del ATC.
+valores y categoría asignada a los 46 tipos (28 jet, 13 turbohélice y 5 pistón). El 11 de
+diciembre de 2026 el ATC cargó los 22 valores en `/admin` y cambió los niveles: turbohélice en
+6000, 8000, 10 000 y 12 000 ft, FL150, FL180 y FL250; pistón en 6000, 8000, 10 000 y 12 000 ft.
+Siguen sin respuesta las dos preguntas de la validación (si la columna ft/min de la tabla de jet
+es de ascenso o de descenso, y qué dato se conserva cuando GS y NM/min no coinciden). Además, en
+pistón el ascenso crece con la altura (400 ft/min a 6000 ft y 1000 ft/min a 12 000 ft), cuando lo
+habitual es que disminuya: confirmarlo con el ATC.
 
 **Depende de.** N-06.
 
@@ -245,11 +253,11 @@ Quedan los que necesitan el dato del ATC:
 
 | Registro | Problema | Efecto |
 |---|---|---|
-| Fix DEP | Elevación 1,551 ft; probable error de unidades | Dato de elevación inválido |
-| Fixes DEP, TEGEB2 y D43AMB | Sin tipo ni alcance | El fix no cuenta como parte del TMA |
+| Fix DEP | Elevación «1.551» ft: probablemente 1551 escrito con punto de miles | Dato de elevación inválido |
+| Fix DEP | Sin tipo (alcance TMA) | Clasificación incompleta |
+| Fix TEGEB2 | Sin tipo ni alcance | El fix no cuenta como parte del TMA |
 | Fix VANIL | Sin tipo | Clasificación incompleta |
-| Fix EL449 | Sin tipo y con alcance «STAR», que no es un alcance válido | No cuenta como parte del TMA ni se clasifica como punto DME |
-| STAR EROLO8A, fix KADAK, y VENTANAS1D, fix TENUT | La distancia del tramo (44,02 y 16,15 NM) no coincide con lo que baja la distancia restante (44,11 y 16,26 NM) | La hora de paso sale del tramo y la posición de la distancia restante. /admin no deja guardar ese tramo hasta que coincidan (N-04) |
+| STAR VENTANAS1D, fix TENUT | La distancia del tramo (16,15 NM) no coincide con lo que baja la distancia restante (16,26 NM) | La hora de paso sale del tramo y la posición de la distancia restante. /admin no deja guardar ese tramo hasta que coincidan (N-04) |
 
 **Avance.** El 8 de diciembre de 2026, con confirmación del usuario y respaldo previo de cada
 documento, se corrigieron en Firestore los registros cuyo valor correcto estaba claro:
@@ -264,6 +272,10 @@ documento, se corrigieron en Firestore los registros cuyo valor correcto estaba 
 
 Después, `checkIntegrity` sobre Firestore da solo los dos fallos de EROLO8A y VENTANAS1D, y ningún
 procedimiento queda con tramos sin secuencia.
+
+El 10 de diciembre de 2026 el ATC corrigió en `/admin` el tramo de KADAK en EROLO8A (44,02 NM en
+los dos datos), D43AMB (tipo DME_FIX, alcance TMA) y el alcance de EL449 (TMA; quedó como
+WAYPOINT con sus coordenadas, sin radioayuda). La tabla muestra lo que queda.
 
 **Criterios de aceptación.** Todos los registros de la tabla corregidos y verificados en `/admin`,
 y una nueva auditoría (skill `firestore-auditoria`) sin campos obligatorios vacíos en `fixes` ni en
@@ -403,9 +415,15 @@ respaldo de los documentos previos en `tools/backups/`:
 - Posición y elevación de CHI, ICO y SER, que no tenían. La elevación de ICO (6036 ft) no calza
   con Curicó y hay que revisarla.
 
-Falta contrastar lo importado con el AIP (AD 2.12 y ENR 4.1) y cambiar la fuente a `aip` en lo
-verificado. Siguen pendientes las antenas, el umbral de 35R, la variación magnética de SCEL, la
-declinación de DGO y SER, los 7 waypoints y el radial y la distancia de los 10 puntos DME.
+Revisión de Firestore del 11 de diciembre de 2026: el ATC cargó en `/admin`, el 10 de diciembre,
+la posición, la elevación y las rpm de las antenas de los 3 radares; los umbrales de las 4 pistas
+(35R incluido), con fuente `aip`; la variación magnética de SCEL (0,9°); los 7 waypoints, con fuente
+`aip`; radioayuda, radial y distancia de los 5 puntos DME de VOR (D25AMB, D26VTN, D32DGO, D36TBN y
+D43AMB); la posición de EL220, EL250, EL370, EL401 y EL449, directamente y sin radioayuda; y la
+declinación de DGO (1,8°). Los 54 fixes de los procedimientos SUR tienen posición, salvo 4000FT,
+que es un punto de altitud. Los dos primeros criterios de aceptación se cumplen. Quedan revisar la
+pantalla «Datos» del simulador radar (tercer criterio), la elevación de ICO (6036 ft, no calza con
+Curicó) y la declinación de SER, que ningún punto DME usa.
 
 ### N-15 · Callsign radiotelefónico de los operadores
 
@@ -428,6 +446,44 @@ matrículas o indicativos sin prefijo OACI); 30 están en `operators` y 4 no (LA
 hay que crearlos antes de cargarles el designador. El campo `operator` de `sampleFlights` mezcla
 prefijos con nombres («LATAM», «Speedbird», «Yellow (DHL)»): el radar busca el operador por el
 prefijo del indicativo, no por ese campo.
+
+Revisión del 11 de diciembre de 2026: 35 de los 37 operadores tienen callsign; les falta a LXP y
+MIL. Siguen sin crear LAP, QTR, THY y UPS, y un vuelo nuevo usa un quinto prefijo sin operador:
+FAU (FAU551).
+
+### N-21 · Mínima de aproximación según haya salidas en la detección de conflictos
+
+**Contexto.** El 11 de diciembre de 2026 el ATC cargó en `/admin` las 12 mínimas de aproximación
+de `separation`, por pista, SIVIGATS, LVP y «con salidas» (`withDepartures`). La detección de
+conflictos (`detectConflicts` en `core`) elige la mínima por pista, SIVIGATS y LVP, pero no mira
+`withDepartures`: toma la primera fila que coincide, que es la de sin salidas. En la 17L con
+SIVIGATS mide con 5 NM aunque el ejercicio tenga salidas, cuando la mínima es 9 NM (15 y 20 NM con
+LVP), así que deja pasar conflictos en los IAF. Se verificó con los datos de Firestore: el ejercicio
+guardado da 0 conflictos y, al sumarle dos vuelos a un minuto, marca 10 conflictos en 3 encuentros,
+todos medidos con 5 NM. El aviso del informe dice además que «las planillas no las traen», un texto
+anterior a N-01.
+
+**Alcance.**
+
+1. Motor: un ejercicio es «con salidas» si tiene algún vuelo por una SID. La mínima de aproximación
+   se elige también por `withDepartures`; una fila con `withDepartures` vacío vale para los dos
+   casos, y la exacta gana sobre ella.
+2. La fuente de la mínima en el informe dice qué fila se usó, con salidas o sin ellas.
+3. El aviso de mínimas provisionales nombra su origen real (valores genéricos de OACI) y remite a
+   M-06, sin citar las planillas.
+4. Pruebas: el mismo par de llegadas sobre un IAF de la 17L con SIVIGATS, con y sin una SID en el
+   ejercicio (9 NM y 5 NM).
+
+**Criterios de aceptación.**
+
+- Un ejercicio de la 17L con SIVIGATS y alguna SID mide los IAF con 9 NM; sin SID, con 5 NM.
+- El informe dice qué mínima aplicó y si fue con salidas.
+- Las pruebas actuales de conflictos pasan sin cambiar sus valores esperados.
+
+**Decisiones pendientes.**
+
+- Si «con salidas» se deduce de los vuelos del ejercicio o lo marca el instructor (puede querer
+  medir como si hubiera salidas que no están en el ejercicio).
 
 ---
 
