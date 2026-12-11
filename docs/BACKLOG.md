@@ -485,3 +485,10 @@ El traspaso entre sectores y las alertas de área (APW) y de altitud mínima (MS
 radar necesitan polígonos de sectores y de áreas restringidas, peligrosas y prohibidas, y las
 altitudes mínimas de vigilancia por área. Amplía la colección `airspaces` que planifica N-05 y
 agrega `minimumAltitudes`; las dos ya tienen regla en `firestore.rules`. Se promueve cuando el radar promueva su M-01, M-04 o M-05.
+
+### M-13 · Curvas de nivel y terreno 3D en el mapa
+
+Curvas de nivel en pies, calculadas en el navegador desde la elevación del mapa (`relieve.bin`,
+plugin `maplibre-contour`, BSD-3), y una vista inclinada con el terreno en 3D. Dan más detalle
+cerca del TMA que el relieve actual, de unos 2 km, a cambio de más cálculo en el navegador y de
+una carta que ya no se lee en planta.

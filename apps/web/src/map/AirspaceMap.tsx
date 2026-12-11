@@ -1,7 +1,7 @@
 /**
  * Mapa del espacio aéreo, etapa 1 de N-05 (PLAN_MAPA.md §7): aeródromos, aerovías y fixes con
- * posición sobre un fondo de OpenFreeMap, la ficha de cada uno con lo que le falta y la lista de
- * lo que no se puede ubicar.
+ * posición, la ficha de cada uno con lo que le falta y la lista de lo que no se puede ubicar. El
+ * fondo (N-20) es propio y estático: ver basemap.ts.
  *
  * Se carga bajo demanda desde App.tsx: MapLibre pesa más que todo el resto de la aplicación.
  */
@@ -16,6 +16,8 @@ import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url';
 import { useEffect, useMemo, useRef, useState } from 'react';
 
 import { useNavdataStore } from '../state/navdata.js';
+import { REGION_BOUNDS, baseUrls, inRegion } from './basemap.js';
+import type { MapScope } from './basemap.js';
 import { useRoleStore } from '../state/role.js';
 import shared from '../routes/shared.module.css';
 import {
@@ -30,6 +32,7 @@ import {
 import { ICON_PIXEL_RATIO, drawFixIcon } from './icons.js';
 import { MapDetail } from './MapDetail.js';
 import { MapSidebar } from './MapSidebar.js';
+import { registerReliefProtocol } from './reliefProtocol.js';
 import { INTERACTIVE_LAYERS, mapStyle, readPalette } from './style.js';
 import type { LayerVisibility, MapPalette, Selection } from './style.js';
 import styles from './AirspaceMap.module.css';
@@ -42,7 +45,20 @@ const CHILE_BOUNDS: LngLatBoundsLike = [
   [-66, -17.2],
 ];
 
-const ALL_LAYERS: LayerVisibility = { aerodromes: true, airways: true, fixes: true, labels: true };
+// Lo de referencia arranca apagado salvo las ciudades: el relieve baja su archivo al activarse.
+const INITIAL_LAYERS: LayerVisibility = {
+  aerodromes: true,
+  airways: true,
+  fixes: true,
+  labels: true,
+  cities: true,
+  peaks: false,
+  relief: false,
+  elevation: false,
+};
+
+/** Fuentes del fondo: si una falla, el mapa avisa y sigue con los datos de la base. */
+const BASE_SOURCES = new Set(['chile-land', 'chile-lakes', 'chile-borders', 'cities', 'peaks', 'world-land', 'world-borders']);
 
 export function AirspaceMap() {
   const fixes = useNavdataStore((s) => s.fixes);
@@ -54,22 +70,37 @@ export function AirspaceMap() {
   const isAdmin = useRoleStore((s) => s.role === 'admin');
 
   const [palette, setPalette] = useState<MapPalette>(() => readPalette());
-  const [visibility, setVisibility] = useState<LayerVisibility>(ALL_LAYERS);
+  const [visibility, setVisibility] = useState<LayerVisibility>(INITIAL_LAYERS);
+  const [scope, setScope] = useState<MapScope>('chile');
   const [selection, setSelection] = useState<Selection | null>(null);
   const [mapError, setMapError] = useState<string | null>(null);
   const [baseError, setBaseError] = useState(false);
+  const [reliefError, setReliefError] = useState(false);
+  const urls = useMemo(() => baseUrls(document.baseURI), []);
 
   const tmaAerodrome = tma?.aerodrome ?? null;
   const tmaFixes = useMemo(() => new Set(tmaFixList), [tmaFixList]);
-  const data = useMemo(
-    () => ({
-      aerodromes: aerodromeCollection(aerodromes, tmaAerodrome),
-      fixes: fixCollection(fixes, tmaFixes),
+  const data = useMemo(() => {
+    // En el ámbito Chile no se dibuja lo que queda fuera de la región (aeródromos de otros
+    // continentes): la vista tampoco puede llegar ahí.
+    const inScope = (lon: number | null | undefined, lat: number | null | undefined) =>
+      scope === 'mundo' || typeof lon !== 'number' || typeof lat !== 'number' || inRegion(lon, lat);
+    return {
+      aerodromes: aerodromeCollection(
+        aerodromes.filter((a) => inScope(a.lon, a.lat)),
+        tmaAerodrome
+      ),
+      fixes: fixCollection(
+        fixes.filter((f) => inScope(f.lon, f.lat)),
+        tmaFixes
+      ),
       airways: airwayCollection(airways, coordinates),
-    }),
-    [aerodromes, tmaAerodrome, fixes, tmaFixes, airways, coordinates]
+    };
+  }, [aerodromes, tmaAerodrome, fixes, tmaFixes, airways, coordinates, scope]);
+  const style = useMemo(
+    () => mapStyle(palette, data, visibility, selection, { urls, scope }),
+    [palette, data, visibility, selection, urls, scope]
   );
-  const style = useMemo(() => mapStyle(palette, data, visibility, selection), [palette, data, visibility, selection]);
   const tmaBounds = useMemo(
     () => boundsOf(fixes.filter((f) => tmaFixes.has(f.ident) && f.type !== 'ALTITUDE_POINT')),
     [fixes, tmaFixes]
@@ -92,12 +123,14 @@ export function AirspaceMap() {
 
   useEffect(() => {
     if (container.current === null) return;
+    registerReliefProtocol(document.baseURI);
     let map: MapLibreMap;
     try {
       map = new MapLibreMap({
         container: container.current,
         style: styleRef.current,
         bounds: CHILE_BOUNDS,
+        maxBounds: REGION_BOUNDS,
         fitBoundsOptions: { padding: 24 },
         attributionControl: false,
         // Sin rotar ni inclinar: el norte arriba, como en una carta.
@@ -119,8 +152,10 @@ export function AirspaceMap() {
       if (image !== null && !map.hasImage(e.id)) map.addImage(e.id, image, { pixelRatio: ICON_PIXEL_RATIO });
     });
     map.on('error', (e) => {
-      // Sin el fondo, los datos de la base se siguen viendo sobre el color de tierra.
-      if ((e as { sourceId?: string }).sourceId === 'base') setBaseError(true);
+      // Sin el fondo, los datos de la base se siguen viendo sobre el color del mar.
+      const sourceId = (e as { sourceId?: string }).sourceId;
+      if (sourceId !== undefined && BASE_SOURCES.has(sourceId)) setBaseError(true);
+      if (sourceId === 'relief') setReliefError(true);
     });
     const hits = (point: { x: number; y: number }) =>
       map.queryRenderedFeatures([point.x, point.y], { layers: [...INTERACTIVE_LAYERS] });
@@ -150,6 +185,28 @@ export function AirspaceMap() {
     paletteRef.current = palette;
     map.setStyle(style, { diff: !themeChanged });
   }, [style, palette]);
+
+  // Chile: la vista no sale de la región. Mundo: sin límite, y se aleja para mostrar el globo.
+  const firstScope = useRef(true);
+  useEffect(() => {
+    const map = mapRef.current;
+    if (map === null) return;
+    if (firstScope.current) {
+      firstScope.current = false;
+      return;
+    }
+    if (scope === 'mundo') {
+      map.setMaxBounds(null);
+      map.easeTo({ zoom: 1.6, duration: 800 });
+    } else {
+      map.setMaxBounds(REGION_BOUNDS);
+      map.fitBounds(CHILE_BOUNDS, { padding: 48, duration: 800 });
+    }
+  }, [scope]);
+
+  useEffect(() => {
+    if (visibility.relief || visibility.elevation) setReliefError(false);
+  }, [visibility.relief, visibility.elevation]);
 
   useEffect(() => {
     const scheme = window.matchMedia('(prefers-color-scheme: dark)');
@@ -182,8 +239,14 @@ export function AirspaceMap() {
       ) : null}
       {baseError ? (
         <p className={shared.notice}>
-          No se pudo cargar el fondo de OpenFreeMap. Los datos de la base se muestran igual, sin
-          costas ni límites.
+          No se pudo cargar el fondo del mapa (costas, límites o ciudades). Los datos de la base se
+          muestran igual; recargar la página para intentarlo de nuevo.
+        </p>
+      ) : null}
+      {reliefError ? (
+        <p className={shared.notice}>
+          No se pudo cargar la elevación. Apagar y volver a encender «Relieve» o «Elevación» para
+          intentarlo de nuevo.
         </p>
       ) : null}
 
@@ -204,6 +267,8 @@ export function AirspaceMap() {
         <MapSidebar
           visibility={visibility}
           onVisibility={setVisibility}
+          scope={scope}
+          onScope={setScope}
           onChile={() => fit(CHILE_BOUNDS)}
           onTma={
             tmaBounds === null

@@ -153,6 +153,26 @@ aerovías no entran en ningún cálculo: las STAR las nombran por designador en 
 AIP cambia por ciclos AIRAC, así que se vuelve a ejecutar con cada enmienda de ENR 3. Respalda en
 `tools/backups/` los documentos que completa o reemplaza y la lista de los que crea.
 
+**Fondo del mapa (N-20).** `tools/build-map-pack.mjs` arma los archivos estáticos que dibujan el
+fondo de `/map`, en `apps/web/public/map/`. Se versionan y la aplicación los sirve tal cual: no
+están en Firestore porque no se editan y el mapa los baja una sola vez, sin pedir nada al moverse.
+
+| Archivo | Contenido | Fuente |
+|---|---|---|
+| `chile-tierra`, `chile-lagos`, `chile-limites` (`.geojson`) | Tierra, lagos y límites de Chile y sus vecinos, 1:10M, simplificados a ~400 m | Natural Earth (dominio público) |
+| `ciudades.geojson` | Ciudades de Chile y capitales de los vecinos, con rango (1 capital nacional, 2 regional, 3 otra) | Natural Earth |
+| `cumbres.geojson` | Cumbres principales con su elevación en pies | Natural Earth |
+| `mundo-tierra`, `mundo-limites` (`.geojson`) | El resto del mundo a 1:50M, para el ámbito Mundo | Natural Earth |
+| `relieve.bin` | Elevación de la región en teselas PNG de un canal (nivel × 30 m), zoom 3 a 6, en un solo archivo | Terrain Tiles en AWS (SRTM y GMTED2010 del USGS, ETOPO1 de NOAA) |
+
+```bash
+node tools/build-map-pack.mjs                 # descarga las fuentes y reescribe los archivos
+node tools/build-map-pack.mjs --dir carpeta   # con los GeoJSON de Natural Earth ya descargados
+```
+
+Solo hace falta volver a ejecutarlo para cambiar la región (`REGION` en `tools/map-pack.mjs`, que
+debe coincidir con `MAP_REGION` de `apps/web/src/map/basemap.ts`), el detalle o las fuentes.
+
 **`flightRoutes` es la identidad FIJA de un indicativo comercial** (`{ callsign, operator, adep,
 ades, category: 'comercial'|'privado' }`), separada a propósito de `sampleFlights` (que sigue
 siendo solo el tipo de aeronave/TAS/matrícula de ejemplo — eso sí varía vuelo a vuelo aunque el

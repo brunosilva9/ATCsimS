@@ -150,6 +150,16 @@
   flex: none;
 }
 
+.band {
+  border: 1px solid var(--border);
+  border-radius: 2px;
+}
+
+.data {
+  font-family: var(--font-data);
+  font-variant-numeric: tabular-nums;
+}
+
 .upper,
 .lower,
 .both {

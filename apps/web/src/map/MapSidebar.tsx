@@ -6,8 +6,10 @@
 import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 
+import type { MapScope } from './basemap.js';
 import { adminPath } from './features.js';
 import type { IncompleteAirway, Unplaced } from './features.js';
+import { ELEVATION_BANDS_FT } from './style.js';
 import type { LayerVisibility, Selection } from './style.js';
 import styles from './MapSidebar.module.css';
 
@@ -20,6 +22,8 @@ export interface MapMissing {
 export interface MapSidebarProps {
   readonly visibility: LayerVisibility;
   readonly onVisibility: (next: LayerVisibility) => void;
+  readonly scope: MapScope;
+  readonly onScope: (scope: MapScope) => void;
   readonly onChile: () => void;
   /** null si ningún fix del TMA tiene coordenadas: no hay a dónde ir. */
   readonly onTma: (() => void) | null;
@@ -36,13 +40,65 @@ const LAYER_LABELS: readonly [keyof LayerVisibility, string][] = [
   ['labels', 'Nombres'],
 ];
 
+const REFERENCE_LABELS: readonly [keyof LayerVisibility, string][] = [
+  ['cities', 'Ciudades'],
+  ['peaks', 'Cumbres'],
+  ['relief', 'Relieve'],
+  ['elevation', 'Elevación'],
+];
+
+const SCOPES: readonly [MapScope, string][] = [
+  ['chile', 'Solo Chile'],
+  ['mundo', 'Mundo'],
+];
+
+/** 10000 → «10 000»: el espacio separa los miles en español y no se confunde con un decimal. */
+const feet = (ft: number) => ft.toLocaleString('es-CL').replace(/\./g, '\u00a0');
+
+/** «2000 – 5000 ft» … «Sobre 20 000 ft», una por banda; bajo 2000 ft no hay color. */
+const ELEVATION_LEGEND = ELEVATION_BANDS_FT.map((ft, i) => {
+  const next = ELEVATION_BANDS_FT[i + 1];
+  return next === undefined ? `Sobre ${feet(ft)} ft` : `${feet(ft)} – ${feet(next)} ft`;
+});
+
 export function MapSidebar(props: MapSidebarProps) {
-  const { visibility, onVisibility, onChile, onTma, missing, onSelect, isAdmin, children } = props;
+  const { visibility, onVisibility, scope, onScope, onChile, onTma, missing, onSelect, isAdmin, children } = props;
+  const toggles = (labels: readonly [keyof LayerVisibility, string][]) => (
+    <div className={styles.layers}>
+      {labels.map(([key, label]) => (
+        <label key={key} className={styles.check}>
+          <input
+            type="checkbox"
+            checked={visibility[key]}
+            onChange={(e) => onVisibility({ ...visibility, [key]: e.target.checked })}
+          />
+          {label}
+        </label>
+      ))}
+    </div>
+  );
 
   return (
     <aside className={styles.sidebar}>
       <section className={styles.block}>
-        <h3 className={styles.title}>Ver</h3>
+        <h3 className={styles.title}>Ámbito</h3>
+        <div className={styles.row} role="radiogroup" aria-label="Ámbito del mapa">
+          {SCOPES.map(([value, label]) => (
+            <label key={value} className={styles.check}>
+              <input type="radio" name="map-scope" checked={scope === value} onChange={() => onScope(value)} />
+              {label}
+            </label>
+          ))}
+        </div>
+        <p className={styles.hint}>
+          {scope === 'chile'
+            ? 'Chile, sus islas y los países vecinos, con más detalle.'
+            : 'El globo completo; el resto del mundo, con menos detalle.'}
+        </p>
+      </section>
+
+      <section className={styles.block}>
+        <h3 className={styles.title}>Ir a</h3>
         <div className={styles.row}>
           <button type="button" className={styles.button} onClick={onChile}>
             Chile
@@ -61,18 +117,32 @@ export function MapSidebar(props: MapSidebarProps) {
 
       <section className={styles.block}>
         <h3 className={styles.title}>Capas</h3>
-        <div className={styles.layers}>
-          {LAYER_LABELS.map(([key, label]) => (
-            <label key={key} className={styles.check}>
-              <input
-                type="checkbox"
-                checked={visibility[key]}
-                onChange={(e) => onVisibility({ ...visibility, [key]: e.target.checked })}
-              />
-              {label}
-            </label>
-          ))}
-        </div>
+        {toggles(LAYER_LABELS)}
+      </section>
+
+      <section className={styles.block}>
+        <h3 className={styles.title}>Referencia</h3>
+        {toggles(REFERENCE_LABELS)}
+        {visibility.relief || visibility.elevation ? (
+          <p className={styles.hint}>
+            Relieve de unos 2 km de resolución, sin obstáculos. No reemplaza las altitudes mínimas
+            publicadas.
+          </p>
+        ) : null}
+        {visibility.elevation ? (
+          <ul className={styles.legend} aria-label="Bandas de elevación">
+            <li>
+              <span className={`${styles.swatch} ${styles.band}`} />
+              <span className={styles.data}>Bajo {feet(ELEVATION_BANDS_FT[0])} ft, sin color</span>
+            </li>
+            {ELEVATION_LEGEND.map((label, i) => (
+              <li key={label}>
+                <span className={`${styles.swatch} ${styles.band}`} style={{ background: `var(--map-elev-${i + 1})` }} />
+                <span className={styles.data}>{label}</span>
+              </li>
+            ))}
+          </ul>
+        ) : null}
       </section>
 
       <section className={styles.block}>{children}</section>

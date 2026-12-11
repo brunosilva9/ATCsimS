@@ -46,6 +46,7 @@ npm run typecheck              # TypeScript estricto en los tres paquetes
 npm test                       # pruebas de core, web y tools (node --test tools/test/)
 npm run build -w @atcsims/web
 node tools/validate.js         # integridad de data/*.json
+node tools/build-map-pack.mjs  # fondo estático del mapa en apps/web/public/map/ (data/README.md)
 npm run build:packages         # dist/ de core y navdata; solo para revisar lo que se publica
 ```
 

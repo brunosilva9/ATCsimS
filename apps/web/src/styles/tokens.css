@@ -73,6 +73,18 @@
   --map-boundary: #97a9b1;
   --map-airway-upper: #3d5f9e;
   --map-airway-lower: #6a4f8a;
+  /*
+   * Relieve y elevacion (N-20): referencia de fondo, por debajo de las aerovias. Cinco bandas desde
+   * 2000, 5000, 10 000, 15 000 y 20 000 ft (bajo 2000 ft, sin color), en tonos de carta fisica
+   * apagados: de caqui a pardo, y casi blanco sobre 20 000 ft.
+   */
+  --map-relief-shadow: #5b6e76;
+  --map-relief-highlight: #ffffff;
+  --map-elev-1: #e6e1c8;
+  --map-elev-2: #e0d0b0;
+  --map-elev-3: #d5bd9c;
+  --map-elev-4: #c7a98a;
+  --map-elev-5: #f6f4ef;
 
   /* Papel: constante en ambos temas. */
   --paper: #ffffff;
@@ -118,6 +130,13 @@
     --map-boundary: #3a4e57;
     --map-airway-upper: #8fb0f0;
     --map-airway-lower: #b9a3dc;
+    --map-relief-shadow: #000000;
+    --map-relief-highlight: #5f7780;
+    --map-elev-1: #232517;
+    --map-elev-2: #2e2817;
+    --map-elev-3: #3a2d1c;
+    --map-elev-4: #463322;
+    --map-elev-5: #5a5e60;
   }
 }
 
@@ -149,6 +168,13 @@
   --map-boundary: #3a4e57;
   --map-airway-upper: #8fb0f0;
   --map-airway-lower: #b9a3dc;
+  --map-relief-shadow: #000000;
+  --map-relief-highlight: #5f7780;
+  --map-elev-1: #232517;
+  --map-elev-2: #2e2817;
+  --map-elev-3: #3a2d1c;
+  --map-elev-4: #463322;
+  --map-elev-5: #5a5e60;
 }
 
 * { box-sizing: border-box; }

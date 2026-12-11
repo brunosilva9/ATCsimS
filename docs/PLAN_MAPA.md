@@ -34,7 +34,7 @@ Fuera de alcance en esta etapa: uso operacional o de navegación. El mapa lleva 
 |---|---|---|
 | Motor de mapa | [MapLibre GL JS](https://maplibre.org) v5 | Código abierto (BSD), vectorial con WebGL, proyección de globo desde la v5 ([tutorial](https://docs.stadiamaps.com/tutorials/3d-globe-view-with-maplibre-gl-js/)) y estilos totalmente configurables. |
 | Capas de datos | [deck.gl](https://deck.gl) con `MapboxOverlay` | Capas GPU para miles de elementos: `ScatterplotLayer`/`IconLayer` (aeródromos, fixes), `PathLayer` (aerovías, procedimientos), `TextLayer` (etiquetas), `TripsLayer` (vuelos animados, modo en vivo), `ArcLayer` (rutas mundiales). Funciona sobre el globo de MapLibre ([FOSS4G 2025](https://talks.osgeo.org/foss4g-2025/talk/8JFWXD/)). |
-| Mapa base | [OpenFreeMap](https://openfreemap.org) | Teselas vectoriales gratuitas, sin clave de API ni registro. Se usa con un estilo propio oscuro tipo pantalla radar y otro claro. |
+| Mapa base | Archivos propios de [Natural Earth](https://www.naturalearthdata.com) y [Terrain Tiles](https://registry.opendata.aws/terrain-tiles/) (N-20) | Costas, lagos, límites, ciudades, cumbres y relieve en unos pocos archivos estáticos de la aplicación, que se bajan una vez: el mapa no descarga nada al moverse. Hasta N-20 eran teselas vectoriales de [OpenFreeMap](https://openfreemap.org), que se pedían en cada desplazamiento. |
 
 **En la etapa 1** se usa solo MapLibre GL JS 6, con capas GeoJSON propias: con unos cientos de
 elementos no hace falta deck.gl, que suma peso a la vista. deck.gl entra en la etapa 3, si
@@ -48,9 +48,9 @@ completo, más pesado de lo necesario), Mapbox GL JS (licencia propietaria y cla
 - **Tamaño del bundle.** MapLibre y deck.gl suman varios cientos de kB. La vista del mapa se carga
   bajo demanda (`import()` dinámico en su ruta), para no penalizar al resto de la aplicación, que
   ya supera el umbral de 500 kB.
-- **Disponibilidad del mapa base.** OpenFreeMap se ofrece "tal cual". El estilo se define en un
-  solo archivo, de modo que cambiar de proveedor (por ejemplo, teselas propias con Protomaps) no
-  afecte al resto.
+- **Disponibilidad del mapa base.** El fondo es propio desde N-20 (`apps/web/public/map/`, armado
+  con `tools/build-map-pack.mjs`): no depende de un servicio externo. Solo las tipografías de los
+  rótulos siguen viniendo de OpenFreeMap, una vez por juego de caracteres.
 
 ## 4. Inventario de datos actual
 
@@ -188,6 +188,21 @@ Tomada el 10 de diciembre de 2026:
   `tools/import-aip-enr3.mjs` desde los PDF de ENR 3, en lugar de transcribirlos desde `/admin`:
   son 146 rutas y 329 puntos, y el AIP cambia por ciclos AIRAC. SkyVector no sirve como
   fuente: no publica condiciones de reutilización ni exportación, y sus datos son de segunda mano.
+
+Tomadas el 11 de diciembre de 2026 (N-20):
+
+- **Fondo sin carga por movimiento.** El mapa se arma con archivos estáticos que se bajan una
+  vez, en lugar de teselas que se piden al moverlo: Chile y sus vecinos a 1:10M (unos 90 KB
+  comprimidos), el resto del mundo a 1:50M solo en el ámbito Mundo (unos 120 KB) y la elevación en
+  un solo archivo (unos 520 KB) la primera vez que se activa el relieve o la elevación.
+- **Ámbito Chile o Mundo.** Chile limita la vista a la región (con Isla de Pascua y el norte de la
+  península Antártica) y dibuja solo lo que está en ella; Mundo abre el globo.
+- **Ciudades y cumbres** de Natural Earth: las ciudades de Chile y las capitales vecinas, y las
+  cumbres principales con su elevación en pies.
+- **Relieve y elevación** de Terrain Tiles (SRTM, GMTED2010), en escalones de 30 m y unos 2 km de
+  resolución; color en cinco bandas desde 2000 ft, sin color por debajo. Son referencia visual:
+  no muestran obstáculos ni reemplazan las altitudes mínimas publicadas (M-12). Las curvas de
+  nivel y el terreno 3D quedan en M-13.
 
 Pendiente para la etapa 4: la fuente de las aerovías fuera de Chile (§5).
 

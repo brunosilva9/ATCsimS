@@ -1,17 +1,36 @@
 /**
- * El estilo de MapLibre del mapa (N-05): fondo de OpenFreeMap y capas de la base de navegación,
- * con los colores de tokens.css. Todo el estilo sale de aquí: cambiar de proveedor de teselas
- * (PLAN_MAPA.md §9) toca solo `BASE_SOURCE` y `GLYPHS`.
+ * El estilo de MapLibre del mapa (N-05, N-20): fondo propio (basemap.ts) y capas de la base de
+ * navegación, con los colores de tokens.css. Todo el estilo sale de aquí.
  */
 
-import type { LayerSpecification, StyleSpecification } from 'maplibre-gl';
+import type { ExpressionSpecification, LayerSpecification, SourceSpecification, StyleSpecification } from 'maplibre-gl';
 import type { FeatureCollection, LineString, Point } from 'geojson';
 
+import {
+  RELIEF_BOUNDS,
+  RELIEF_MAX_ZOOM,
+  RELIEF_MIN_ZOOM,
+  RELIEF_STEP_M,
+  RELIEF_TILES,
+} from './basemap.js';
+import type { BaseUrls, MapScope } from './basemap.js';
 import type { AerodromeProps, AirwayProps, FixProps } from './features.js';
 
-/** Teselas vectoriales de OpenFreeMap (esquema OpenMapTiles), sin clave ni registro. */
-const BASE_SOURCE = 'https://tiles.openfreemap.org/planet';
+/**
+ * Las tipografías de los rótulos vienen de OpenFreeMap: se bajan una vez por juego de caracteres
+ * (el latino cubre el español), no al mover el mapa.
+ */
 const GLYPHS = 'https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf';
+const NATURAL_EARTH = '<a href="https://www.naturalearthdata.com">Natural Earth</a>';
+const TERRAIN =
+  '<a href="https://registry.opendata.aws/terrain-tiles/">Terrain Tiles</a>: SRTM y GMTED2010 (USGS), ETOPO1 (NOAA)';
+
+/**
+ * Comienzo de cada banda de elevación, en pies: la unidad de las altitudes del controlador. Bajo
+ * 2000 ft no se colorea: el valle central y las tierras bajas quedan como el resto de la tierra.
+ */
+export const ELEVATION_BANDS_FT = [2000, 5000, 10000, 15000, 20000] as const;
+const FT_TO_M = 0.3048;
 const FONT = ['Noto Sans Regular'];
 const FONT_BOLD = ['Noto Sans Bold'];
 
@@ -25,6 +44,10 @@ export interface MapPalette {
   readonly textMuted: string;
   readonly accent: string;
   readonly warn: string;
+  readonly reliefShadow: string;
+  readonly reliefHighlight: string;
+  /** Un color por banda de ELEVATION_BANDS_FT. */
+  readonly elevation: readonly string[];
 }
 
 /** Los colores salen de los tokens, así el mapa sigue al tema claro u oscuro como el resto. */
@@ -41,6 +64,9 @@ export function readPalette(root: HTMLElement = document.documentElement): MapPa
     textMuted: token('--text-muted'),
     accent: token('--accent'),
     warn: token('--warn'),
+    reliefShadow: token('--map-relief-shadow'),
+    reliefHighlight: token('--map-relief-highlight'),
+    elevation: ELEVATION_BANDS_FT.map((_, i) => token(`--map-elev-${i + 1}`)),
   };
 }
 
@@ -55,6 +81,16 @@ export interface LayerVisibility {
   readonly airways: boolean;
   readonly fixes: boolean;
   readonly labels: boolean;
+  readonly cities: boolean;
+  readonly peaks: boolean;
+  readonly relief: boolean;
+  readonly elevation: boolean;
+}
+
+/** El fondo: de dónde salen sus archivos y si se dibuja solo la región o el mundo entero. */
+export interface MapBase {
+  readonly urls: BaseUrls;
+  readonly scope: MapScope;
 }
 
 export type Selection =
@@ -67,26 +103,173 @@ export const INTERACTIVE_LAYERS = ['fixes', 'aerodromes', 'airways-hit'] as cons
 
 const show = (on: boolean) => (on ? 'visible' : 'none') as 'visible' | 'none';
 
+/**
+ * Color por elevación: una banda desde cada valor de ELEVATION_BANDS_FT. `color-relief` solo admite
+ * una rampa interpolada, y MapLibre redondea sus paradas al escalón de la elevación (30 m): cada
+ * límite lleva dos paradas, en los múltiplos de 30 m a cada lado (2000 ft = 609,6 m queda entre 600
+ * y 630), así el cambio de color cae entre dos niveles de la elevación.
+ */
+export function elevationRamp(colors: readonly string[], stepM: number = RELIEF_STEP_M): ExpressionSpecification {
+  const stops: (number | string)[] = [];
+  ELEVATION_BANDS_FT.forEach((ft, i) => {
+    const below = Math.floor((ft * FT_TO_M) / stepM) * stepM;
+    stops.push(below, i === 0 ? 'rgba(0,0,0,0)' : (colors[i - 1] ?? 'transparent'), below + stepM, colors[i] ?? 'transparent');
+  });
+  return ['interpolate', ['linear'], ['elevation'], ...stops] as ExpressionSpecification;
+}
+
+/** Capas de fondo: mar, tierra, relieve, lagos, límites, ciudades y cumbres. */
+function baseLayers(palette: MapPalette, visibility: LayerVisibility, scope: MapScope): LayerSpecification[] {
+  const world = scope === 'mundo';
+  const relief = visibility.relief || visibility.elevation;
+  const layers: LayerSpecification[] = [
+    { id: 'sea', type: 'background', paint: { 'background-color': palette.water } },
+  ];
+  if (world) layers.push({ id: 'world-land', type: 'fill', source: 'world-land', paint: { 'fill-color': palette.land } });
+  layers.push({ id: 'land', type: 'fill', source: 'chile-land', paint: { 'fill-color': palette.land } });
+  if (relief) {
+    layers.push(
+      {
+        id: 'elevation',
+        type: 'color-relief',
+        source: 'relief',
+        layout: { visibility: show(visibility.elevation) },
+        paint: { 'color-relief-color': elevationRamp(palette.elevation), 'color-relief-opacity': 0.9 },
+      },
+      {
+        id: 'relief',
+        type: 'hillshade',
+        source: 'relief',
+        layout: { visibility: show(visibility.relief) },
+        paint: {
+          'hillshade-shadow-color': palette.reliefShadow,
+          'hillshade-highlight-color': palette.reliefHighlight,
+          'hillshade-accent-color': palette.reliefShadow,
+          'hillshade-exaggeration': 0.45,
+        },
+      }
+    );
+  }
+  layers.push({ id: 'lakes', type: 'fill', source: 'chile-lakes', paint: { 'fill-color': palette.water } });
+  if (world) {
+    layers.push({
+      id: 'world-borders',
+      type: 'line',
+      source: 'world-borders',
+      paint: { 'line-color': palette.boundary, 'line-width': 0.8 },
+    });
+  }
+  layers.push(
+    { id: 'borders', type: 'line', source: 'chile-borders', paint: { 'line-color': palette.boundary, 'line-width': 0.8 } },
+    {
+      id: 'cities',
+      type: 'circle',
+      source: 'cities',
+      // Las capitales siempre; el resto de las ciudades, al acercar.
+      filter: ['any', ['<=', ['get', 'rank'], 2], ['>=', ['zoom'], 6]],
+      layout: { visibility: show(visibility.cities) },
+      paint: {
+        'circle-radius': ['match', ['get', 'rank'], 1, 3.5, 2, 2.5, 2],
+        'circle-color': palette.textMuted,
+        'circle-stroke-color': palette.land,
+        'circle-stroke-width': 1,
+      },
+    },
+    {
+      id: 'cities-label',
+      type: 'symbol',
+      source: 'cities',
+      filter: ['any', ['<=', ['get', 'rank'], 2], ['>=', ['zoom'], 6]],
+      layout: {
+        visibility: show(visibility.cities),
+        'text-field': ['get', 'name'],
+        'text-font': FONT,
+        'text-size': ['match', ['get', 'rank'], 1, 13, 2, 12, 11],
+        'text-variable-anchor': ['left', 'right', 'top', 'bottom'],
+        'text-radial-offset': 0.6,
+        'symbol-sort-key': ['get', 'rank'],
+      },
+      paint: { 'text-color': palette.textMuted, 'text-halo-color': palette.land, 'text-halo-width': 1.5 },
+    },
+    {
+      id: 'peaks',
+      type: 'circle',
+      source: 'peaks',
+      minzoom: 5,
+      layout: { visibility: show(visibility.peaks) },
+      paint: {
+        'circle-radius': 2.5,
+        'circle-color': palette.land,
+        'circle-stroke-color': palette.textMuted,
+        'circle-stroke-width': 1.5,
+      },
+    },
+    {
+      id: 'peaks-label',
+      type: 'symbol',
+      source: 'peaks',
+      minzoom: 5,
+      layout: {
+        visibility: show(visibility.peaks),
+        'text-field': ['concat', ['get', 'name'], '\n', ['to-string', ['get', 'elevationFt']], ' ft'],
+        'text-font': FONT,
+        'text-size': 10,
+        'text-anchor': 'top',
+        'text-offset': [0, 0.6],
+        'text-optional': true,
+      },
+      paint: { 'text-color': palette.textMuted, 'text-halo-color': palette.land, 'text-halo-width': 1.5 },
+    }
+  );
+  return layers;
+}
+
+function baseSources(urls: BaseUrls, visibility: LayerVisibility, scope: MapScope): Record<string, SourceSpecification> {
+  const geojson = (data: string): SourceSpecification => ({ type: 'geojson', data, attribution: NATURAL_EARTH });
+  const sources: Record<string, SourceSpecification> = {
+    'chile-land': geojson(urls.chileLand),
+    'chile-lakes': geojson(urls.chileLakes),
+    'chile-borders': geojson(urls.chileBorders),
+    cities: geojson(urls.cities),
+    peaks: geojson(urls.peaks),
+  };
+  if (scope === 'mundo') {
+    sources['world-land'] = geojson(urls.worldLand);
+    sources['world-borders'] = geojson(urls.worldBorders);
+  }
+  // La elevación entra al estilo solo con su capa encendida: así no se baja hasta que se usa.
+  if (visibility.relief || visibility.elevation) {
+    sources.relief = {
+      type: 'raster-dem',
+      tiles: [RELIEF_TILES],
+      tileSize: 256,
+      minzoom: RELIEF_MIN_ZOOM,
+      maxzoom: RELIEF_MAX_ZOOM,
+      bounds: RELIEF_BOUNDS,
+      // Un canal de gris: cada nivel son 30 m (tools/map-pack.mjs).
+      encoding: 'custom',
+      redFactor: RELIEF_STEP_M,
+      greenFactor: 0,
+      blueFactor: 0,
+      baseShift: 0,
+      attribution: TERRAIN,
+    };
+  }
+  return sources;
+}
+
 export function mapStyle(
   palette: MapPalette,
   data: MapData,
   visibility: LayerVisibility,
-  selection: Selection | null
+  selection: Selection | null,
+  base: MapBase
 ): StyleSpecification {
   const labels = (on: boolean) => show(on && visibility.labels);
   const selectedId = selection?.id ?? '';
 
   const layers: LayerSpecification[] = [
-    { id: 'land', type: 'background', paint: { 'background-color': palette.land } },
-    { id: 'water', type: 'fill', source: 'base', 'source-layer': 'water', paint: { 'fill-color': palette.water } },
-    {
-      id: 'borders',
-      type: 'line',
-      source: 'base',
-      'source-layer': 'boundary',
-      filter: ['all', ['==', ['get', 'admin_level'], 2], ['!=', ['get', 'maritime'], 1]],
-      paint: { 'line-color': palette.boundary, 'line-width': 0.8 },
-    },
+    ...baseLayers(palette, visibility, base.scope),
 
     // Aerovías: superior e inferior por color; «ambas» alterna los dos con un trazo discontinuo.
     {
@@ -230,11 +413,12 @@ export function mapStyle(
 
   return {
     version: 8,
-    // Globo al alejar y plano al acercar: MapLibre pasa de uno a otro solo, según el zoom.
-    projection: { type: 'globe' },
+    // Mundo: globo al alejar y plano al acercar, MapLibre pasa de uno a otro según el zoom. Chile:
+    // siempre plano, como una carta.
+    projection: { type: base.scope === 'mundo' ? 'globe' : 'mercator' },
     glyphs: GLYPHS,
     sources: {
-      base: { type: 'vector', url: BASE_SOURCE },
+      ...baseSources(base.urls, visibility, base.scope),
       aerodromes: { type: 'geojson', data: data.aerodromes },
       fixes: { type: 'geojson', data: data.fixes },
       airways: { type: 'geojson', data: data.airways },
