@@ -275,6 +275,56 @@ describe('planEnr3Import', () => {
       plan.airwayDifferences.map((d) => d.ident),
       ['B560']
     );
+    assert.deepEqual(plan.airwayReplacements, [
+      {
+        ident: 'B560',
+        existing: true,
+        record: {
+          ident: 'B560',
+          sourceIdent: 'B560',
+          levels: 'lower',
+          fixes: ['SIRAM', 'KIMUP', 'DADGI'],
+          _source: 'AIP Chile ENR 3.2-1.Q (26 NOV 2026)',
+        },
+      },
+    ]);
+  });
+
+  it('separa una aerovía «ambos» de la base si el AIP publica dos recorridos', () => {
+    const plan = planEnr3Import(
+      { fixes: [], airways: [{ ident: 'UQ802', levels: 'both', fixes: ['SIRAM', 'KIMUP', 'DADGI'] }] },
+      [route('Q802', [SIRAM, KIMUP]), route('UQ802', [SIRAM, KIMUP, DADGI])]
+    );
+    // La inferior no se crea sola: duplicaría el dibujo mientras la base la tenga en UQ802.
+    assert.deepEqual(plan.airwayCreates, []);
+    assert.deepEqual(
+      plan.airwayReplacements.map((r) => [r.ident, r.existing, r.record.levels]),
+      [
+        ['Q802', false, 'lower'],
+        ['UQ802', true, 'upper'],
+      ]
+    );
+  });
+
+  it('no reemplaza una «ambos» si el AIP solo publica la inferior', () => {
+    const plan = planEnr3Import(
+      { fixes: [], airways: [{ ident: 'UQ802', levels: 'both', fixes: ['SIRAM', 'DADGI'] }] },
+      [route('Q802', [SIRAM, KIMUP, DADGI])]
+    );
+    assert.deepEqual(plan.airwayCreates, []);
+    assert.deepEqual(plan.airwayReplacements, []);
+    assert.match(plan.airwayDifferences[0].message, /solo publica Q802/);
+  });
+
+  it('deja fuera de la aerovía los puntos aislados por tramos de otro Estado', () => {
+    const bal = point('BAL', -45.913056, -71.7125, 'VOR');
+    const egosa = point('EGOSA', -52, -70.995);
+    const nas = point('NAS', -53.004167, -70.855278, 'VOR');
+    const plan = planEnr3Import({ fixes: [], airways: [] }, [route('G550', [bal, egosa, nas], [[bal], [egosa, nas]])]);
+    assert.deepEqual(plan.airwayCreates[0].record.fixes, ['EGOSA', 'NAS']);
+    assert.equal(plan.airwayCreates[0].record.segments, undefined);
+    // BAL se crea igual como fix: es un punto publicado.
+    assert.ok(plan.fixCreates.some((c) => c.ident === 'BAL'));
   });
 
   it('guarda los segmentos de una ruta interrumpida', () => {

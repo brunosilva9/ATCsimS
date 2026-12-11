@@ -305,14 +305,16 @@ aeródromos (ZZZZ no es un aeródromo) y creó 120 chilenos con código OACI, to
 El mismo día, con autorización del usuario, `tools/import-aip-enr3.mjs --write` cargó las
 aerovías del AIP Chile (ENR 3): las 146 rutas publicadas se leyeron y validaron contra la
 distancia de cada tramo; completó la posición de 27 fixes, creó 256 fixes y 95 aerovías, todos
-con `positionSource: 'aip'`, con respaldo en `tools/backups/`. Firestore tiene 112 aerovías, 108
-de ellas completas. Las 4 cortadas lo están por fixes de las planillas que no están en ENR 3:
-CH200 y CH400 (R683, UQ803, UQ805) y ETAVA (UQ802). Quedan por resolver en `/admin`:
+con `positionSource: 'aip'`, con respaldo en `tools/backups/`. Después, también con
+autorización del usuario, `--replace-airways --write` reemplazó por la versión del AIP las 12
+aerovías de las planillas que diferían (R683, V103, V200, UV200, UV208, UL302, UQ802, UQ803,
+UQ805, T200, UT200, UL416), separó en documento propio la inferior de las que el AIP publica con
+otro recorrido (V208, Q802, Q803) y corrigió G550 y UL670, que unían puntos aislados por tramos en
+territorio argentino. Las secuencias de las planillas tenían puntos que el AIP no publica en esas
+rutas (OPTAN, CHI en UQ802, DABIT, CH200, CH400, ETAVA); esos fixes siguen en la base. Firestore
+tiene 115 aerovías, todas completas: sus 329 fixes tienen posición. Quedan por resolver en
+`/admin`:
 
-- 11 aerovías de las planillas cuya secuencia difiere de la del AIP (R683, V103, V200, UV200,
-  UV208, UL302, UQ802, UQ803, UQ805, UT200, UL416; el importador no las pisa). En general la del
-  AIP es más larga, y algunas de la base tienen puntos que el AIP no publica (OPTAN, CHI en
-  UQ802, DABIT en UL302, CH200).
 - ANKON está a 0,6 NM de la posición del AIP (B684).
 - 7 fixes nuevos a menos de 60 NM de SCEL, creados como `ENR`: decidir si son del TMA (VISEK,
   TELAG, SABLA, KODVO, RIBLA, NIDMU, PABEK).

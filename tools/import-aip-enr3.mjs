@@ -6,14 +6,18 @@
  *   node tools/import-aip-enr3.mjs                # descarga los PDF y simula
  *   node tools/import-aip-enr3.mjs --dir carpeta  # con los PDF ya descargados, con su nombre del AIP
  *   node tools/import-aip-enr3.mjs --write        # aplica el plan en Firestore de PRODUCCIÓN
+ *   node tools/import-aip-enr3.mjs --replace-airways --write  # además reemplaza las aerovías que difieren
  *
  * Requiere pdftotext (Poppler o Xpdf; Git para Windows lo trae en mingw64/bin).
  *
  * Sin --write no escribe nada. Con --write escribe en producción, así que requiere la
  * confirmación del usuario (AGENTS.md › Datos y Firestore). Las reglas del plan están en
  * aip-enr3.mjs: completa la posición de los fixes que no la tienen, crea los fixes y las aerovías
- * que faltan y no pisa ningún valor. Antes de escribir guarda en tools/backups/, que no se
- * versiona, los documentos que va a completar y la lista de los que crea, para poder deshacerlo.
+ * que faltan y no pisa ningún valor. Con --replace-airways, además, reemplaza entero cada documento
+ * de aerovía cuya secuencia o niveles difieren de los del AIP (y crea la inferior que la base
+ * guardaba dentro de un documento «ambos»). Antes de escribir guarda en tools/backups/, que no se
+ * versiona, los documentos que va a completar o reemplazar y la lista de los que crea, para poder
+ * deshacerlo.
  *
  * El AIP se actualiza por ciclos AIRAC: volver a ejecutarlo con cada enmienda de ENR 3.
  *
@@ -38,6 +42,7 @@ const option = (name) => {
   return i === -1 ? undefined : args[i + 1];
 };
 const write = args.includes('--write');
+const replaceAirways = args.includes('--replace-airways');
 const dir = option('--dir');
 
 const KEY_PATH = path.join(here, 'serviceAccountKey.json');
@@ -118,7 +123,7 @@ console.log(`\n== Aerovías. Firestore: ${airwaysCol.records.length}.`);
 console.log(`Se crean ${plan.airwayCreates.length}:`);
 console.log(`  ${list(plan.airwayCreates.map((c) => `${c.ident}${c.record.levels === 'both' ? '*' : ''}`))}`);
 console.log('  (* superior e inferior con el mismo recorrido, en un solo documento)');
-console.log('A revisar en /admin (no se cambian):');
+console.log(replaceAirways ? 'Se reemplazan con la del AIP (--replace-airways):' : 'A revisar en /admin (no se cambian sin --replace-airways):');
 for (const { ident, message } of plan.airwayDifferences) console.log(`  ${ident}: ${message}`);
 if (plan.airwayDifferences.length === 0) console.log('  —');
 
@@ -143,7 +148,19 @@ const writes = [
     collection: 'airways',
     snap: airwaysCol.snap,
     fills: [],
-    creates: plan.airwayCreates.map(({ ident, record }) => ({ docId: ident, record: wrap(record) })),
+    creates: [
+      ...plan.airwayCreates.map(({ ident, record }) => ({ docId: ident, record: wrap(record) })),
+      ...(replaceAirways ? plan.airwayReplacements.filter((r) => !r.existing) : []).map(({ ident, record }) => ({
+        docId: ident,
+        record: wrap(record),
+      })),
+    ],
+    // Reemplazo entero, sin merge: un documento con `segments` de la planilla los conservaría, y
+    // el mapa los prefiere a `fixes`.
+    replaces: (replaceAirways ? plan.airwayReplacements.filter((r) => r.existing) : []).map(({ ident, record }) => ({
+      docId: airwaysCol.docIds.get(ident),
+      record: wrap(record),
+    })),
   },
 ];
 
@@ -154,9 +171,9 @@ const stamp = new Date().toISOString().replace(/[:.]/g, '-');
 // que no borra ni pisa otros campos; uno nuevo se crea con create(), que falla si ya existe.
 // Los fixes van primero: una aerovía nueva no debe citar un fix que todavía no existe.
 const updatedAt = Date.now();
-for (const { collection, snap, fills, creates } of writes) {
-  if (fills.length === 0 && creates.length === 0) continue;
-  const touched = new Set(fills.map((f) => f.docId));
+for (const { collection, snap, fills, creates, replaces = [] } of writes) {
+  if (fills.length === 0 && creates.length === 0 && replaces.length === 0) continue;
+  const touched = new Set([...fills, ...replaces].map((f) => f.docId));
   const backup = {
     updated: snap.docs.filter((d) => touched.has(d.id)).map((d) => ({ id: d.id, data: d.data() })),
     created: creates.map((c) => c.docId),
@@ -172,11 +189,12 @@ for (const { collection, snap, fills, creates } of writes) {
     ...creates.map(({ docId, record }) => (batch) =>
       batch.create(db.collection(collection).doc(docId), { ...record, updatedAt })
     ),
+    ...replaces.map(({ docId, record }) => (batch) => batch.set(db.collection(collection).doc(docId), { ...record, updatedAt })),
   ];
   for (let i = 0; i < ops.length; i += 500) {
     const batch = db.batch();
     for (const op of ops.slice(i, i + 500)) op(batch);
     await batch.commit();
   }
-  console.log(`${collection}: escritos ${fills.length} completados y ${creates.length} nuevos.`);
+  console.log(`${collection}: escritos ${fills.length} completados, ${replaces.length} reemplazados y ${creates.length} nuevos.`);
 }

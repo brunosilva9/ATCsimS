@@ -135,6 +135,7 @@ trae).
 node tools/import-aip-enr3.mjs                # descarga los PDF y simula
 node tools/import-aip-enr3.mjs --dir carpeta  # con los PDF ya descargados, con su nombre del AIP
 node tools/import-aip-enr3.mjs --write        # escribe en producción: solo con confirmación
+node tools/import-aip-enr3.mjs --replace-airways --write  # además reemplaza las aerovías que difieren
 ```
 
 En las rutas convencionales el nombre del punto y su coordenada no caen en la misma línea del
@@ -144,10 +145,13 @@ fixes que no la tienen, crea los fixes nuevos (alcance `ENR`, y lista los que qu
 60 NM de SCEL para decidir si son del TMA) y las aerovías que faltan, todo con `positionSource:
 'aip'`. La inferior y la superior de un mismo número con el mismo recorrido van en un documento
 con niveles «ambos», como `U/Q802`; una ruta interrumpida por territorio de otro Estado se guarda
-por `segments`. No pisa ningún valor: una posición a más de 0,5 NM de la del AIP o una aerovía de
-la base con otra secuencia se informan para revisarlas en `/admin`. El AIP cambia por ciclos
-AIRAC, así que se vuelve a ejecutar con cada enmienda de ENR 3. Respalda en `tools/backups/` los
-documentos que completa y la lista de los que crea.
+por `segments`, solo con los puntos que forman algún tramo. No pisa ningún valor: una posición a
+más de 0,5 NM de la del AIP se informa para revisarla en `/admin`, y una aerovía de la base con
+otra secuencia u otros niveles también, salvo con `--replace-airways`, que reemplaza el documento
+entero por el del AIP (y crea aparte la inferior que la base guardaba en un documento «ambos»). Las
+aerovías no entran en ningún cálculo: las STAR las nombran por designador en `entryAirways`. El
+AIP cambia por ciclos AIRAC, así que se vuelve a ejecutar con cada enmienda de ENR 3. Respalda en
+`tools/backups/` los documentos que completa o reemplaza y la lista de los que crea.
 
 **`flightRoutes` es la identidad FIJA de un indicativo comercial** (`{ callsign, operator, adep,
 ades, category: 'comercial'|'privado' }`), separada a propósito de `sampleFlights` (que sigue

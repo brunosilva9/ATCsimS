@@ -285,8 +285,9 @@ const sequenceOf = (airway) =>
  *
  * Aerovías: el AIP publica por separado la inferior (Q802) y la superior (UQ802). La base las
  * guarda en un solo documento cuando comparten el recorrido («U/Q802», niveles «ambos»), y se
- * sigue esa convención: si las dos tienen la misma secuencia, se crea una sola. Si la base ya
- * tiene la aerovía, no se toca y se informa si su secuencia difiere de la del AIP.
+ * sigue esa convención: si las dos tienen la misma secuencia, se crea una sola. Una aerovía de la
+ * base con otra secuencia u otros niveles se informa, y `airwayReplacements` trae el documento
+ * del AIP que la reemplazaría: solo se aplica si se pide (`--replace-airways`).
  */
 export function planEnr3Import({ fixes, airways }, routes) {
   const valid = routes.filter((r) => r.problems.length === 0);
@@ -359,19 +360,25 @@ export function planEnr3Import({ fixes, airways }, routes) {
   const usable = (r) => r.points.every((p) => points.has(p.ident) || byIdent.has(p.ident));
   const airwayCreates = [];
   const airwayDifferences = [];
+  const airwayReplacements = [];
   const done = new Set();
   const same = (a, b) => a.length === b.length && a.every((x, i) => x === b[i]);
   // La base puede guardar la aerovía en el sentido contrario al del AIP.
   const sameEitherWay = (a, b) => same(a, b) || same(a, [...b].reverse());
-  const compare = (existing, route) => {
-    const base = sequenceOf(existing);
-    const aip = route.points.map((p) => p.ident);
-    if (!sameEitherWay(base, aip)) {
-      airwayDifferences.push({
-        ident: existing.ident,
-        message: `${route.designator} en el AIP: ${aip.join(' ')} · en la base: ${base.join(' ') || '—'}`,
-      });
-    }
+  const LEVELS = { upper: 'superior', lower: 'inferior', both: 'ambos' };
+  const recordFor = (t) => {
+    const record = {
+      ident: t.ident,
+      sourceIdent: t.sourceIdent,
+      levels: t.levels,
+      // Solo los puntos que forman algún tramo: en G550, BAL y PWL quedan aislados por los tramos
+      // en territorio argentino, y unirlos a la ruta dibujaría un tramo que el AIP no publica.
+      fixes: t.route.segments.flat().map((p) => p.ident),
+      _source: `AIP Chile ${t.route.page ?? 'ENR 3'} (${t.route.edition})`,
+    };
+    // Una ruta interrumpida por otro Estado se dibuja por segmentos, como UQ802 en la base.
+    if (t.route.segments.length > 1) record.segments = t.route.segments.map((seg) => seg.map((p) => p.ident));
+    return record;
   };
   for (const route of valid) {
     if (done.has(route.designator)) continue;
@@ -383,11 +390,6 @@ export function planEnr3Import({ fixes, airways }, routes) {
     done.add(lowerName);
     done.add(upperName);
     const pair = [lowerRoute, upperRoute].filter(Boolean);
-    const combined = airwaysBy.get(upperName);
-    if (combined?.levels === 'both') {
-      for (const r of pair) compare(combined, r);
-      continue;
-    }
     const sharePath =
       lowerRoute !== undefined &&
       upperRoute !== undefined &&
@@ -396,27 +398,49 @@ export function planEnr3Import({ fixes, airways }, routes) {
       ? [{ ident: upperName, sourceIdent: `U/${lowerName}`, levels: 'both', route: upperRoute }]
       : pair.map((r) => ({ ident: r.designator, sourceIdent: r.designator, levels: r === upperRoute ? 'upper' : 'lower', route: r }));
     for (const t of targets) {
-      const existing = airwaysBy.get(t.ident);
-      if (existing !== undefined) {
-        compare(existing, t.route);
-        continue;
-      }
       if (!usable(t.route)) {
         airwayDifferences.push({ ident: t.ident, message: 'no se crea: un punto de la ruta quedó sin coordenada única' });
         continue;
       }
-      const record = {
+      const record = recordFor(t);
+      const existing = airwaysBy.get(t.ident);
+      if (existing === undefined) {
+        // Si la base guarda esta inferior dentro de un documento «ambos», crearla aparte la
+        // dibujaría dos veces: va junto con el reemplazo de ese documento.
+        const holder = t.levels === 'lower' ? airwaysBy.get(upperName) : undefined;
+        if (holder?.levels === 'both' && upperRoute === undefined) {
+          // El AIP ya no publica la superior: no hay con qué reemplazar el documento «ambos».
+          if (!sameEitherWay(sequenceOf(holder), sequenceOf(record))) {
+            airwayDifferences.push({
+              ident: upperName,
+              message: `el AIP solo publica ${t.ident} (inferior): ${record.fixes.join(' ')} · en la base (ambos): ${sequenceOf(holder).join(' ')}`,
+            });
+          }
+        } else if (holder?.levels === 'both') {
+          airwayReplacements.push({ ident: t.ident, record, existing: false });
+          airwayDifferences.push({
+            ident: t.ident,
+            message: `el AIP la publica aparte de ${upperName}: ${record.fixes.join(' ')} · en la base va dentro de ${upperName} (ambos)`,
+          });
+        } else {
+          airwayCreates.push({ ident: t.ident, record });
+        }
+        continue;
+      }
+      const base = sequenceOf(existing);
+      const sameLevels = existing.levels === t.levels;
+      // `fixes` también cuenta: es lo que revisa la integridad cuando hay segmentos.
+      const sameFixes = sameEitherWay(existing.fixes ?? base, record.fixes);
+      if (sameEitherWay(base, sequenceOf(record)) && sameFixes && sameLevels) continue;
+      airwayReplacements.push({ ident: t.ident, record, existing: true });
+      airwayDifferences.push({
         ident: t.ident,
-        sourceIdent: t.sourceIdent,
-        levels: t.levels,
-        fixes: t.route.points.map((p) => p.ident),
-        _source: `AIP Chile ${t.route.page ?? 'ENR 3'} (${t.route.edition})`,
-      };
-      // Una ruta interrumpida por otro Estado se dibuja por segmentos, como UQ802 en la base.
-      if (t.route.segments.length > 1) record.segments = t.route.segments.map((seg) => seg.map((p) => p.ident));
-      airwayCreates.push({ ident: t.ident, record });
+        message:
+          `${t.route.designator} en el AIP (${LEVELS[t.levels]}): ${record.fixes.join(' ')}` +
+          ` · en la base (${LEVELS[existing.levels] ?? existing.levels}): ${(existing.fixes ?? base).join(' ') || '—'}`,
+      });
     }
   }
 
-  return { fixFills, fixCreates, fixDifferences, airwayCreates, airwayDifferences, unreadable };
+  return { fixFills, fixCreates, fixDifferences, airwayCreates, airwayDifferences, airwayReplacements, unreadable };
 }
