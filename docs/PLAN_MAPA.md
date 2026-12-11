@@ -171,7 +171,8 @@ Decisiones que se toman en la etapa 1 para no rehacer trabajo después:
 Tomadas el 9 de diciembre de 2026:
 
 - **Fuentes.** Los aeródromos salen de OurAirports (`tools/import-ourairports.mjs`); los fixes y
-  las aerovías chilenas, del AIP Chile, transcritos desde `/admin`.
+  las aerovías chilenas, del AIP Chile, transcritos desde `/admin` (reemplazado el 10 de
+  diciembre por un importador, ver abajo).
 - **Alcance de aeródromos.** Los de Chile con código OACI, sin helipuertos ni cerrados. OurAirports
   no distingue público de privado, así que entran también aeródromos privados con código.
 - **Procedencia.** En cada registro, con `positionSource` (§6).
@@ -183,6 +184,10 @@ Tomada el 10 de diciembre de 2026:
   de las radioayudas que ya están en la base se completan también con OurAirports
   (`tools/import-ourairports.mjs runways navaids`), marcados con su fuente para contrastarlos con
   el AIP (AD 2.12 y ENR 4.1). Los demás fixes y las aerovías siguen saliendo del AIP.
+- **Aerovías del AIP por importador.** Las aerovías chilenas y sus fixes se cargan con
+  `tools/import-aip-enr3.mjs` desde los PDF de ENR 3, en lugar de transcribirlos desde `/admin`:
+  son 146 rutas y 329 puntos, y el AIP cambia por ciclos AIRAC. SkyVector no sirve como
+  fuente: no publica condiciones de reutilización ni exportación, y sus datos son de segunda mano.
 
 Pendiente para la etapa 4: la fuente de las aerovías fuera de Chile (§5).
 

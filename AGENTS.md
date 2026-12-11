@@ -66,6 +66,8 @@ pasos que ejecuta el workflow de CI (`.github/workflows/deploy.yml`).
 - `node tools/import-ourairports.mjs` completa con OurAirports los aeródromos (N-05), los
   umbrales de pista y las radioayudas (N-13). Sin `--write` solo simula; `--write` escribe en
   producción y requiere la misma confirmación.
+- `node tools/import-aip-enr3.mjs` carga las aerovías del AIP Chile (ENR 3) y sus fixes (N-05).
+  Igual que el anterior: simula por defecto y `--write` requiere confirmación.
 - `tools/serviceAccountKey.json` es una credencial con permisos de administrador. No se versiona,
   no se copia y no se muestra su contenido.
 - Leer Firestore para diagnosticar está permitido. **Escribir en Firestore de producción requiere
