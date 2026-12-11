@@ -89,10 +89,34 @@ function trimBody(lines: readonly string[]): string {
 
 // --------------------------------------------------------------------------------- comentarios
 
+/**
+ * El `itemId` de la seccion «Sugerencias y errores» (N-22): lo que el ATC quiere decir y no es de
+ * un item, como un error que encontro usando la app. No choca con un identificador del backlog.
+ */
+export const FEEDBACK_ITEM = 'general';
+
+/** Que es cada entrada de «Sugerencias y errores». Los valores son los que acepta firestore.rules. */
+export type FeedbackKind = 'recomendacion' | 'sugerencia' | 'error';
+
+export const FEEDBACK_KINDS: readonly FeedbackKind[] = ['recomendacion', 'sugerencia', 'error'];
+
+export const FEEDBACK_KIND_LABEL: Readonly<Record<FeedbackKind, string>> = {
+  recomendacion: 'Recomendación',
+  sugerencia: 'Sugerencia',
+  error: 'Error',
+};
+
+/** El tipo guardado, o null si falta o no es uno conocido (un comentario de item no lo lleva). */
+export function feedbackKindOf(value: unknown): FeedbackKind | null {
+  return FEEDBACK_KINDS.find((k) => k === value) ?? null;
+}
+
 export interface BacklogComment {
   readonly id: string;
-  /** El item comentado (`N-07`). Se conserva aunque el item se cierre. */
+  /** El item comentado (`N-07`), o FEEDBACK_ITEM. Se conserva aunque el item se cierre. */
   readonly itemId: string;
+  /** Solo en «Sugerencias y errores». */
+  readonly kind: FeedbackKind | null;
   readonly text: string;
   readonly authorUid: string;
   readonly authorEmail: string;
@@ -109,6 +133,8 @@ export interface GroupedComments {
    * fuentes que dejo el ATC siguen sirviendo, asi que no se esconden.
    */
   readonly closed: ReadonlyMap<string, readonly BacklogComment[]>;
+  /** «Sugerencias y errores», en el mismo orden. No es un item, asi que nunca esta cerrado. */
+  readonly feedback: readonly BacklogComment[];
 }
 
 export function groupComments(
@@ -118,8 +144,13 @@ export function groupComments(
   const known = new Set(itemIds);
   const byItem = new Map<string, BacklogComment[]>();
   const closed = new Map<string, BacklogComment[]>();
+  const feedback: BacklogComment[] = [];
   const sorted = [...comments].sort((a, b) => a.createdAt - b.createdAt);
   for (const c of sorted) {
+    if (c.itemId === FEEDBACK_ITEM) {
+      feedback.push(c);
+      continue;
+    }
     const target = known.has(c.itemId) ? byItem : closed;
     const list = target.get(c.itemId);
     if (list === undefined) target.set(c.itemId, [c]);
@@ -128,7 +159,7 @@ export function groupComments(
   const closedSorted = new Map(
     [...closed.entries()].sort(([a], [b]) => a.localeCompare(b, 'es', { numeric: true }))
   );
-  return { byItem, closed: closedSorted };
+  return { byItem, closed: closedSorted, feedback };
 }
 
 export type TextPart =

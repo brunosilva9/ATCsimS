@@ -57,8 +57,11 @@ Maybe.
 2. Leer sus comentarios: `node tools/backlog-comments.js N-xx` (solo lectura). El ATC los deja
    desde `/backlog` con las fuentes, los valores y las dudas del ítem. Si un comentario cambia el
    alcance o resuelve una decisión pendiente, registrarlo en el ítem.
-3. Si aparece trabajo fuera del alcance, proponer un ítem nuevo en lugar de hacerlo.
-4. Si una decisión pendiente se resuelve en la conversación, registrarla en el ítem.
+3. Revisar también «Sugerencias y errores»: `node tools/backlog-comments.js general`. Ahí deja el
+   ATC lo que no es de un ítem, marcado como recomendación, sugerencia o error. Un error se
+   corrige o se registra; una recomendación o sugerencia que pide trabajo se propone como ítem.
+4. Si aparece trabajo fuera del alcance, proponer un ítem nuevo en lugar de hacerlo.
+5. Si una decisión pendiente se resuelve en la conversación, registrarla en el ítem.
 
 ## Cerrar un ítem
 

@@ -3,7 +3,9 @@
  *
  * El texto es docs/BACKLOG.md incorporado al build: se ve lo que quedo en la ultima publicacion y
  * no se edita desde aqui, porque el backlog cambia solo por commit. Lo que si se escribe aqui son
- * los comentarios de cada item, donde el ATC deja sus referencias.
+ * los comentarios de cada item, donde el ATC deja sus referencias, y «Sugerencias y errores»
+ * (N-22), para lo que no es de ningun item. Esa seccion va primero y es la que se abre al entrar:
+ * es lo que el ATC viene a escribir con mas frecuencia.
  *
  * Se carga bajo demanda (App.tsx): el markdown y su conversor no los necesita nadie mas.
  */
@@ -13,6 +15,7 @@ import { useSearchParams } from 'react-router-dom';
 
 import backlogSource from '../../../../docs/BACKLOG.md?raw';
 import {
+  FEEDBACK_ITEM,
   LEVEL_LABEL,
   groupComments,
   parseBacklog,
@@ -59,7 +62,8 @@ export function Backlog() {
     [comments]
   );
 
-  const selectedId = params.get('item') ?? ITEMS[0]?.id ?? null;
+  const selectedId = params.get('item') ?? FEEDBACK_ITEM;
+  const feedbackSelected = selectedId === FEEDBACK_ITEM;
   const item = ITEMS.find((i) => i.id === selectedId) ?? null;
   const html = useMemo(() => (item === null ? '' : renderBacklogMarkdown(item.body)), [item]);
 
@@ -87,7 +91,11 @@ export function Backlog() {
     );
   };
 
-  const closedSelected = item === null && selectedId !== null && grouped.closed.has(selectedId);
+  const closedSelected = item === null && grouped.closed.has(selectedId);
+  const thread =
+    feedbackSelected
+      ? grouped.feedback
+      : (grouped.byItem.get(selectedId) ?? grouped.closed.get(selectedId) ?? []);
 
   return (
     <div className={shared.page}>
@@ -98,7 +106,8 @@ export function Backlog() {
           <p className={shared.lead}>
             Lo planificado para ATCsimS, tal como quedó en la última publicación del sitio. En
             cada ítem se dejan las fuentes, los valores y las observaciones que sirven para
-            trabajarlo: quien lo implemente los lee antes de empezar.
+            trabajarlo: quien lo implemente los lee antes de empezar. Lo que no es de ningún
+            ítem va en «Sugerencias y errores».
           </p>
         </div>
       </header>
@@ -113,6 +122,34 @@ export function Backlog() {
 
       <div className={styles.layout}>
         <nav className={styles.index} aria-label="Ítems del backlog">
+          <div className={styles.group}>
+            <h3 className={styles.groupTitle}>
+              Sugerencias y errores
+              <span className={styles.groupHint}>fuera de un ítem</span>
+            </h3>
+            <ul className={styles.entries}>
+              <li>
+                <button
+                  type="button"
+                  className={feedbackSelected ? styles.entryOn : styles.entry}
+                  aria-current={feedbackSelected ? 'true' : undefined}
+                  onClick={() => select(FEEDBACK_ITEM)}
+                >
+                  <span className={styles.entryTitleWide}>
+                    Recomendaciones, sugerencias y errores
+                  </span>
+                  {grouped.feedback.length > 0 ? (
+                    <span
+                      className={styles.entryCount}
+                      aria-label={`${grouped.feedback.length} entradas`}
+                    >
+                      {grouped.feedback.length}
+                    </span>
+                  ) : null}
+                </button>
+              </li>
+            </ul>
+          </div>
           {(['next', 'maybe'] as const).map((level) => (
             <div key={level} className={styles.group}>
               <h3 className={styles.groupTitle}>
@@ -140,7 +177,18 @@ export function Backlog() {
         </nav>
 
         <article className={styles.detail}>
-          {item !== null ? (
+          {feedbackSelected ? (
+            <header className={styles.detailHead}>
+              <p className={shared.eyebrow}>Sugerencias y errores</p>
+              <h3 className={styles.detailTitle}>Recomendaciones, sugerencias y errores</h3>
+              <p className={shared.note}>
+                Lo que no es de un ítem: una recomendación sobre cómo se trabaja en la
+                dependencia, una mejora para la aplicación o un error en una pantalla, un cálculo o
+                un dato de la base. Quien revisa el backlog las lee y, según el caso, corrige el
+                error o abre un ítem nuevo. Lo que se refiere a un ítem va mejor en ese ítem.
+              </p>
+            </header>
+          ) : item !== null ? (
             <>
               <header className={styles.detailHead}>
                 <p className={styles.detailId}>
@@ -165,23 +213,22 @@ export function Backlog() {
             </header>
           ) : (
             <p className={shared.note}>
-              {selectedId === null
-                ? 'El backlog está vacío.'
-                : `${selectedId} no está en el backlog. Elige un ítem de la lista.`}
+              {`${selectedId} no está en el backlog. Elige un ítem de la lista.`}
             </p>
           )}
 
-          {user !== null && selectedId !== null && (item !== null || closedSelected) ? (
+          {user !== null && (feedbackSelected || item !== null || closedSelected) ? (
             comments.status === 'loading' ? (
               <p className={shared.note}>Cargando comentarios…</p>
             ) : comments.status === 'ready' ? (
               <BacklogThread
                 key={selectedId}
                 itemId={selectedId}
-                comments={grouped.byItem.get(selectedId) ?? grouped.closed.get(selectedId) ?? []}
+                comments={thread}
                 user={{ uid: user.uid, email: user.email }}
                 onChanged={load}
-                canAdd={item !== null}
+                canAdd={feedbackSelected || item !== null}
+                feedback={feedbackSelected}
               />
             ) : null
           ) : null}

@@ -9,11 +9,14 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
 import {
+  FEEDBACK_ITEM,
+  feedbackKindOf,
   groupComments,
   linkify,
   parseBacklog,
   renderBacklogMarkdown,
   type BacklogComment,
+  type FeedbackKind,
 } from '../src/lib/backlog.js';
 
 const SAMPLE = [
@@ -78,9 +81,15 @@ describe('separar el backlog en items', () => {
   });
 });
 
-const comment = (id: string, itemId: string, createdAt: number): BacklogComment => ({
+const comment = (
+  id: string,
+  itemId: string,
+  createdAt: number,
+  kind: FeedbackKind | null = null
+): BacklogComment => ({
   id,
   itemId,
+  kind,
   text: id,
   authorUid: 'u1',
   authorEmail: 'atc@example.com',
@@ -90,7 +99,14 @@ const comment = (id: string, itemId: string, createdAt: number): BacklogComment 
 
 describe('agrupar los comentarios', () => {
   const grouped = groupComments(
-    [comment('b', 'N-07', 20), comment('a', 'N-07', 10), comment('c', 'N-10', 5), comment('d', 'N-3', 1)],
+    [
+      comment('b', 'N-07', 20),
+      comment('a', 'N-07', 10),
+      comment('c', 'N-10', 5),
+      comment('d', 'N-3', 1),
+      comment('f', FEEDBACK_ITEM, 30, 'error'),
+      comment('e', FEEDBACK_ITEM, 2, 'sugerencia'),
+    ],
     ['N-07', 'N-08']
   );
 
@@ -101,6 +117,21 @@ describe('agrupar los comentarios', () => {
 
   it('los de un item que ya no esta en el archivo quedan aparte, en orden de identificador', () => {
     expect([...grouped.closed.keys()]).toEqual(['N-3', 'N-10']);
+  });
+
+  it('«Sugerencias y errores» va aparte, en orden, y nunca como item cerrado (N-22)', () => {
+    expect(grouped.feedback.map((c) => c.id)).toEqual(['e', 'f']);
+    expect(grouped.closed.has(FEEDBACK_ITEM)).toBe(false);
+    expect(grouped.byItem.has(FEEDBACK_ITEM)).toBe(false);
+  });
+});
+
+describe('el tipo de una entrada de «Sugerencias y errores»', () => {
+  it('acepta solo los tres que acepta firestore.rules', () => {
+    expect(feedbackKindOf('error')).toBe('error');
+    expect(feedbackKindOf('recomendacion')).toBe('recomendacion');
+    expect(feedbackKindOf('Error')).toBeNull();
+    expect(feedbackKindOf(undefined)).toBeNull();
   });
 });
 

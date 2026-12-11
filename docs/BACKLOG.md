@@ -485,6 +485,40 @@ anterior a N-01.
 - Si «con salidas» se deduce de los vuelos del ejercicio o lo marca el instructor (puede querer
   medir como si hubiera salidas que no están en el ejercicio).
 
+### N-22 · Sugerencias y errores del ATC en el backlog
+
+**Contexto.** `/backlog` (N-09, cerrado) solo admite comentarios dentro de un ítem
+(`backlogComments`, uno por `itemId`). Lo que el ATC encuentra fuera de un ítem, como un error en
+una pantalla o en un dato, o una recomendación sobre cómo se trabaja en la dependencia, no tiene
+dónde quedar. Al 11 de diciembre de 2026 la colección no tiene ningún comentario: el ATC trabajó
+directamente en `/admin`. El mismo día el usuario pidió una caja para recomendaciones,
+sugerencias y errores que se vea en el backlog, también en el del simulador radar (RadarSimSquare
+N-14), cuyas reglas de Firestore viven en este repositorio.
+
+**Alcance.**
+
+1. Sección «Sugerencias y errores» en `/backlog`, primera del índice y abierta al entrar. Cada
+   entrada lleva su tipo (recomendación, sugerencia o error), elegido al escribirla, y lo muestra
+   como etiqueta.
+2. `backlogComments` con `itemId: 'general'` para esa sección y un campo `kind`, obligatorio en
+   ella y prohibido en los comentarios de ítem. Lo exige `firestore.rules`.
+3. Regla de `radarBacklogComments`, con la misma forma, para el backlog del radar.
+4. `node tools/backlog-comments.js general` las lista; la skill `backlog` y `AGENTS.md` dicen
+   cuándo revisarlas.
+5. Pruebas de la agrupación, del tipo y del formulario; la regla, en la prueba del radar contra el
+   emulador.
+
+**Criterios de aceptación.**
+
+- Con `firestore.rules` publicado, el ATC deja una entrada de cada tipo desde `/backlog` y se ven
+  con su etiqueta, también después de recargar.
+- Una entrada general sin tipo y un comentario de ítem con tipo son rechazados por las reglas.
+- `node tools/backlog-comments.js general` muestra las entradas con su tipo.
+
+**Avance.** El 11 de diciembre de 2026 quedaron hechos los cinco puntos del alcance: pruebas de la
+app y del emulador en verde. Falta que el usuario publique `firestore.rules` en Consola Firebase ›
+Firestore › Reglas y que el ATC deje las primeras entradas.
+
 ---
 
 ## Maybe

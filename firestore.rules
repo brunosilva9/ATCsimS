@@ -54,22 +54,31 @@ service cloud.firestore {
     // El banco de ejercicios: compartido entre instructores, invisible para el alumno.
     match /scenarios/{doc} { allow read, write: if isInstructor(); }
 
-    // Comentarios del backlog (/backlog): solo admin. Cada autor crea a su nombre y modifica o
-    // borra solo lo suyo; al editar cambian solo el texto y la fecha.
-    match /backlogComments/{doc} {
-      function validText(data) {
-        return data.text is string && data.text.size() > 0 && data.text.size() <= 4000;
-      }
-      allow read: if isAdmin();
-      allow create: if isAdmin()
-        && request.resource.data.authorUid == request.auth.uid
-        && request.resource.data.keys().hasOnly(['itemId', 'text', 'authorUid', 'authorEmail', 'createdAt', 'updatedAt'])
-        && request.resource.data.itemId is string
-        && validText(request.resource.data);
-      allow update: if isAdmin()
-        && resource.data.authorUid == request.auth.uid
+    // Comentarios del backlog: los de ATCsimS (/backlog) y, con la misma forma, los del radar
+    // (radarBacklogComments, más abajo). Solo admin. Cada autor crea a su nombre y modifica o
+    // borra solo lo suyo; al editar cambian solo el texto y la fecha. `itemId` es el ítem
+    // comentado (`N-07`) o `general`, la sección «Sugerencias y errores» (N-22), que es la única
+    // que lleva `kind`, y lo lleva siempre.
+    function validBacklogText(data) {
+      return data.text is string && data.text.size() > 0 && data.text.size() <= 4000;
+    }
+    function validBacklogComment(data) {
+      return data.authorUid == request.auth.uid
+        && data.keys().hasOnly(['itemId', 'kind', 'text', 'authorUid', 'authorEmail', 'createdAt', 'updatedAt'])
+        && data.itemId is string
+        && ((data.itemId == 'general' && data.get('kind', '') in ['recomendacion', 'sugerencia', 'error'])
+            || (data.itemId != 'general' && !('kind' in data)))
+        && validBacklogText(data);
+    }
+    function validBacklogEdit() {
+      return resource.data.authorUid == request.auth.uid
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['text', 'updatedAt'])
-        && validText(request.resource.data);
+        && validBacklogText(request.resource.data);
+    }
+    match /backlogComments/{doc} {
+      allow read: if isAdmin();
+      allow create: if isAdmin() && validBacklogComment(request.resource.data);
+      allow update: if isAdmin() && validBacklogEdit();
       allow delete: if isAdmin() && resource.data.authorUid == request.auth.uid;
     }
 
@@ -151,6 +160,16 @@ service cloud.firestore {
              'summary', 'replayMatches', 'engineVersion', 'finalStep', 'finalHash', 'closedBy',
              'studentUids', 'log', 'logBytes', 'createdAt', 'updatedAt']);
       allow update, delete: if false;
+    }
+
+    // Comentarios del backlog del radar (#/backlog de RadarSimSquare, su N-14): las mismas reglas
+    // que backlogComments. Colección aparte porque los identificadores de los dos backlogs se
+    // repiten (los dos tienen un N-13).
+    match /radarBacklogComments/{doc} {
+      allow read: if isAdmin();
+      allow create: if isAdmin() && validBacklogComment(request.resource.data);
+      allow update: if isAdmin() && validBacklogEdit();
+      allow delete: if isAdmin() && resource.data.authorUid == request.auth.uid;
     }
 
     match /users/{uid} {

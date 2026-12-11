@@ -18,7 +18,7 @@ import {
   type DocumentData,
 } from 'firebase/firestore';
 
-import type { BacklogComment } from './backlog.js';
+import { FEEDBACK_ITEM, feedbackKindOf, type BacklogComment, type FeedbackKind } from './backlog.js';
 import { db } from './firebase.js';
 
 const COLLECTION = 'backlogComments';
@@ -30,6 +30,7 @@ function toComment(id: string, data: DocumentData): BacklogComment {
   return {
     id,
     itemId: String(data.itemId ?? ''),
+    kind: feedbackKindOf(data.kind),
     text: String(data.text ?? ''),
     authorUid: String(data.authorUid ?? ''),
     authorEmail: String(data.authorEmail ?? ''),
@@ -43,14 +44,23 @@ export async function listComments(): Promise<BacklogComment[]> {
   return snap.docs.map((d) => toComment(d.id, d.data()));
 }
 
+/**
+ * Un comentario nuevo. `kind` va solo en «Sugerencias y errores» (FEEDBACK_ITEM), y ahi es
+ * obligatorio: firestore.rules rechaza la entrada general sin tipo y el comentario de item con tipo.
+ */
 export async function addComment(
   itemId: string,
   text: string,
-  author: { readonly uid: string; readonly email: string | null }
+  author: { readonly uid: string; readonly email: string | null },
+  kind: FeedbackKind | null = null
 ): Promise<void> {
+  if ((itemId === FEEDBACK_ITEM) !== (kind !== null)) {
+    throw new Error(`El tipo va solo en «Sugerencias y errores» (${itemId}, ${String(kind)}).`);
+  }
   const now = Date.now();
   await addDoc(collection(db, COLLECTION), {
     itemId,
+    ...(kind === null ? {} : { kind }),
     text,
     authorUid: author.uid,
     authorEmail: author.email ?? '',
