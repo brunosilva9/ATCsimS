@@ -665,9 +665,10 @@ valor que se carga es el de la carta, confirmado por el ATC.
 ### M-14 · Sectores de control del TMA
 
 El traspaso entre sectores del simulador radar (su M-01) necesita los polígonos de los sectores de
-control del TMA Santiago y la dependencia a la que pertenece cada uno (`units`). Los entrega la
-dependencia: ninguna fuente pública los trae. Se separó de M-12 al pasar este a Next como N-23, y
-usa la misma colección `airspaces`. Se promueve cuando el radar promueva su M-01.
+control del TMA Santiago y la dependencia a la que pertenece cada uno (`units`). No están en
+Firestore, y la fuente la define el ATC: el AIP (ENR 2.1) o la documentación de la dependencia. Se
+separó de M-12 al pasar este a Next como N-23, y usa la misma colección `airspaces`. Se promueve
+cuando el radar promueva su M-01.
 
 ### M-13 · Curvas de nivel y terreno 3D en el mapa
 
