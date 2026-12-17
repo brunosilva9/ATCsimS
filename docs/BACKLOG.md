@@ -277,9 +277,29 @@ El 10 de diciembre de 2026 el ATC corrigió en `/admin` el tramo de KADAK en ERO
 los dos datos), D43AMB (tipo DME_FIX, alcance TMA) y el alcance de EL449 (TMA; quedó como
 WAYPOINT con sus coordenadas, sin radioayuda). La tabla muestra lo que queda.
 
-**Criterios de aceptación.** Todos los registros de la tabla corregidos y verificados en `/admin`,
-y una nueva auditoría (skill `firestore-auditoria`) sin campos obligatorios vacíos en `fixes` ni en
-`procedures`.
+**Diferencias con radarsimchile.** El 17 de diciembre de 2026 se comparó Firestore con los datos de
+[radarsimchile](https://github.com/Nikuschile/radarsimchile), un simulador radar del TMA Santiago
+de un tercero, usado con permiso de su autor. De los 97 fixes comunes, 91 están a menos de
+0,05 NM y los umbrales de las 4 pistas coinciden. Esa fuente tiene errores propios (ARSUS en la
+posición de SIMOK; su código y su tabla de cartas se contradicen en DONTI5B y NEBEG7A), así que
+ninguna de estas diferencias se corrige sin que el ATC confirme el valor con la AIP:
+
+| Registro | Firestore | radarsimchile | Diferencia |
+|---|---|---|---|
+| Fix KIDUG | 71°05'06"W | 71°05'32"W, citado de la AIP | 0,36 NM |
+| Fix EL370 | 71°00'30"W | 71°05'29"W; misma latitud | 4,2 NM; parece un error de tipeo en una de las dos |
+| Fix RENCA | Posición de OurAirports | Otra posición | 0,75 NM; falta la posición de la AIP |
+| DONTI6A y VENTANAS6, fix DESIT | 6000–9000 ft | 4000–9000 ft | Restricción de nivel |
+| DOMINGO6, GELUS6A, TABON6A y VENTANAS6, fix KIDUG | ≥ 7500 ft (sin restricción en VENTANAS6) | 7500–10 000 ft | Restricción de nivel |
+| DOMINGO6, fix DGO | ≥ 7500 ft | ≥ 9000 ft | Restricción de nivel |
+| DONTI6A, fix DONTI | ≥ 9000 ft | ≥ FL240 | Restricción de nivel |
+| ANGOD6C y ANGOD8B, fix ANGOD | ≥ 10 000 ft y sin restricción | ≥ FL200 | Restricción de nivel |
+| ANGOD6C, fix GENPO | 5000–9000 ft | ≥ 9000 ft | Restricción de nivel |
+| ALBAL7A, fix ALBAL | ≥ FL200 | ≥ FL210 | Restricción de nivel |
+
+**Criterios de aceptación.** Todos los registros de las dos tablas corregidos, o confirmados por el
+ATC, y verificados en `/admin`, y una nueva auditoría (skill `firestore-auditoria`) sin campos
+obligatorios vacíos en `fixes` ni en `procedures`.
 
 ### N-05 (M-01) · Mapa de aerovías, comenzando por Chile
 
@@ -425,6 +445,12 @@ que es un punto de altitud. Los dos primeros criterios de aceptación se cumplen
 pantalla «Datos» del simulador radar (tercer criterio), la elevación de ICO (6036 ft, no calza con
 Curicó) y la declinación de SER, que ningún punto DME usa.
 
+Falta además la radioayuda **PDH** (VOR/DME Pudahuel, 117,20 MHz), que no está en `fixes`. Según
+radarsimchile (ver N-03), las cartas de SCEL la usan como referencia junto con AMB: salidas de la
+17R por el R177 PDH, de la 35L y la 35R por el R357 PDH/AMB, y GENPO (D10 PDH) y TEMUS (D22 PDH).
+Esa fuente la ubica en 33°24'53"S 70°48'05"W; antes de crearla, el ATC confirma posición,
+elevación y declinación con la AIP (AD 2.19 de SCEL).
+
 ### N-15 · Callsign radiotelefónico de los operadores
 
 **Contexto.** La voz del simulador radar dice el indicativo de cada vuelo, y las strips lo imprimen.
@@ -450,6 +476,18 @@ prefijo del indicativo, no por ese campo.
 Revisión del 11 de diciembre de 2026: 35 de los 37 operadores tienen callsign; les falta a LXP y
 MIL. Siguen sin crear LAP, QTR, THY y UPS, y un vuelo nuevo usa un quinto prefijo sin operador:
 FAU (FAU551).
+
+Revisión del 17 de diciembre de 2026, con radarsimchile como comparación (ver N-03): los 37
+operadores tienen callsign, LXP y MIL incluidos. Siguen sin crear LAP, QTR, THY, UPS y FAU. Esa
+fuente trae QTR (QATARI), THY (TURKISH) y UPS (UPS), y otros 11 que no usa ningún vuelo de ejemplo
+(ANA, BOV, CES, FBZ, FDX, HAL, JOY, KAL, SIA y SWR; LDE es LADECO, que ya no opera). Sus
+designadores sirven de punto de partida, no de fuente: escribe «QUANTAS» y «SWISSAIR», cuando el
+Doc 8585 dice QANTAS y SWISS. Callsigns de Firestore que el ATC revisa contra el Doc 8585:
+
+- AFR: «Air France»; el designador es AIRFRANS.
+- ARG: «Argentinas»; es ARGENTINA.
+- LPE: «LAN Perú»; es LANPERU.
+- JAT: «Rock-SMART », con guion y un espacio al final; es ROCKSMART.
 
 ### N-21 · Mínima de aproximación según haya salidas en la detección de conflictos
 
@@ -519,6 +557,57 @@ N-14), cuyas reglas de Firestore viven en este repositorio.
 app y del emulador en verde. Falta que el usuario publique `firestore.rules` en Consola Firebase ›
 Firestore › Reglas y que el ATC deje las primeras entradas.
 
+### N-23 (M-12) · Altitudes mínimas de vigilancia y áreas restringidas
+
+**Contexto.** La alerta de altitud mínima (MSAW) del simulador radar (RadarSimSquare M-04) necesita
+las altitudes mínimas de vigilancia por sector, y la de área (APW, su M-05), los polígonos de las
+áreas restringidas, peligrosas y prohibidas. `minimumAltitudes` y `airspaces` tienen regla en
+`firestore.rules`, pero en la revisión del 17 de diciembre de 2026 están vacías en Firestore y no
+tienen tipo de dominio, esquema de `/admin` ni lectura en la aplicación. Las fuentes son la carta
+MRVAC SCEL del AIP Chile («Carta de altitudes mínimas de vigilancia ATC», INFO SUP AIP S9, AMDT 86,
+3 de diciembre de 2020) y el AIP ENR 5.1. radarsimchile (ver N-03) digitalizó esa carta:
+
+- polígonos de 29 sectores, en NM desde el ARP de SCEL;
+- valores de 36 sectores con nombre, 7 de ellos sin polígono (ACONCAGUA, QUINTAY1, QUINTAY2,
+  CASABLANCA, TBN, PELDEHUE y PAINE), y 6 valores que en la carta no tienen nombre;
+- el polígono de SC-R27, Escuela de Aviación, de GND a 9000 ft.
+
+El usuario lo pasó a Next el 17 de diciembre de 2026, para el MSAW del radar. Los sectores de
+control, que también eran parte de M-12, quedan en M-14.
+
+**Alcance.**
+
+1. `minimumAltitudes`: un documento por sector de la carta, con nombre, polígono en grados
+   decimales WGS84, altitud mínima en ft y la carta de la que sale (enmienda y fecha). Tipo de
+   dominio, `/admin`, lectura y documentación según la skill `nueva-coleccion`.
+2. `airspaces`: el modelo de PLAN_MAPA.md §6 (tipo, nombre, polígono, límites inferior y
+   superior), con los tipos área restringida, peligrosa y prohibida además de FIR, TMA y CTR.
+   Primero, las áreas de ENR 5.1 dentro del TMA Santiago, SC-R27 entre ellas.
+3. Edición del polígono en `/admin` como lista de vértices, que no se guarda con menos de tres
+   vértices o con una coordenada fuera de rango.
+4. Carga inicial con un script que simula por defecto y escribe en producción solo con `--write` y
+   confirmación del usuario, sellando `updatedAt` y la fuente de cada polígono.
+5. Capa en `/map` con los sectores y las áreas, para que el ATC compare la carga con la carta.
+6. Pruebas: validación del polígono, conversión de coordenadas y lectura.
+
+**Criterios de aceptación.**
+
+- Los sectores de la carta MRVAC SCEL vigente están en `minimumAltitudes` con su polígono y su
+  altitud, y el ATC los verificó contra la carta en `/map`.
+- Las áreas de ENR 5.1 del TMA Santiago están en `airspaces` con sus límites.
+- Los dos se editan desde `/admin`, y un polígono inválido no se guarda.
+- `data/README.md` documenta la forma de los dos, que es lo que lee el radar.
+
+**Decisiones pendientes.**
+
+- Si la carta MRVAC SCEL de 2020 (AMDT 86) sigue vigente o cuál la reemplaza.
+- Cómo se obtienen los polígonos: digitalizados de la carta del AIP o convertidos de radarsimchile
+  con permiso de su autor (el repositorio no tiene licencia). Su conversión de NM a grados es
+  lat = −33,3942 + y/60 y lon = −70,7856 + x/(60 · cos 33,3942°).
+- Cómo se representan los 6 valores sin nombre y el límite exterior de la carta, que en
+  radarsimchile no tiene valor numérico (FL100–FL070).
+- Si las áreas de ENR 5.1 son solo las del TMA Santiago o las de todo Chile, como el mapa.
+
 ---
 
 ## Maybe
@@ -567,14 +656,18 @@ breve junto a cada campo reduciría los errores de carga del ATC.
 Las 9 esperas solo tienen niveles, y las 9 aproximaciones, IAF y DA/MDA. Para que el simulador
 radar las vuele hacen falta el rumbo de acercamiento, el sentido de viraje y el alejamiento de cada
 espera, y el curso final, el FAF/FAP, el ángulo de senda y el umbral de cada aproximación. Se
-promueve cuando el radar promueva su M-02.
+promueve cuando el radar promueva su M-02. radarsimchile (ver N-03) trae rumbo de acercamiento,
+sentido de viraje y alejamiento de 5 de las 9 esperas (DABIT 177° derecha, KADAK 021° izquierda,
+MORPA 177° derecha, TEGEB 177° izquierda y UGOLA 177° derecha) y de SEDPA (177° izquierda), que no
+está en `holdings`; el alejamiento es de 4 NM, salvo DABIT con 6 NM. Sirven de comparación: el
+valor que se carga es el de la carta, confirmado por el ATC.
 
-### M-12 · Sectores, áreas restringidas y altitudes mínimas de vigilancia
+### M-14 · Sectores de control del TMA
 
-El traspaso entre sectores y las alertas de área (APW) y de altitud mínima (MSAW) del simulador
-radar necesitan polígonos de sectores y de áreas restringidas, peligrosas y prohibidas, y las
-altitudes mínimas de vigilancia por área. Amplía la colección `airspaces` que planifica N-05 y
-agrega `minimumAltitudes`; las dos ya tienen regla en `firestore.rules`. Se promueve cuando el radar promueva su M-01, M-04 o M-05.
+El traspaso entre sectores del simulador radar (su M-01) necesita los polígonos de los sectores de
+control del TMA Santiago y la dependencia a la que pertenece cada uno (`units`). Los entrega la
+dependencia: ninguna fuente pública los trae. Se separó de M-12 al pasar este a Next como N-23, y
+usa la misma colección `airspaces`. Se promueve cuando el radar promueva su M-01.
 
 ### M-13 · Curvas de nivel y terreno 3D en el mapa
 

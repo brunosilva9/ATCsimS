@@ -247,7 +247,7 @@ base de navegación ni se cargan con ella; sus reglas están en el mismo `firest
 radar las prueba contra el emulador cargando ese archivo.
 
 `firestore.rules` también trae la regla de tres colecciones de la base que todavía no existen,
-para no tener que publicar reglas cuando se creen: `airspaces` (N-05), `minimumAltitudes` (M-12) y
+para no tener que publicar reglas cuando se creen: `airspaces` (N-05), `minimumAltitudes` (N-23) y
 `routingRules` (N-02). Al crearlas se sigue igual la skill `nueva-coleccion`.
 
 `admin` también lee y escribe los comentarios del backlog (colección `backlogComments`, vista

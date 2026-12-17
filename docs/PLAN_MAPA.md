@@ -201,7 +201,7 @@ Tomadas el 11 de diciembre de 2026 (N-20):
   cumbres principales con su elevación en pies.
 - **Relieve y elevación** de Terrain Tiles (SRTM, GMTED2010), en escalones de 30 m y unos 2 km de
   resolución; color en cinco bandas desde 2000 ft, sin color por debajo. Son referencia visual:
-  no muestran obstáculos ni reemplazan las altitudes mínimas publicadas (M-12). Las curvas de
+  no muestran obstáculos ni reemplazan las altitudes mínimas publicadas (N-23). Las curvas de
   nivel y el terreno 3D quedan en M-13.
 
 Pendiente para la etapa 4: la fuente de las aerovías fuera de Chile (§5).
