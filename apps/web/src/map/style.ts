@@ -99,6 +99,19 @@ export type LayerToggle = {
 }[keyof LayerVisibility];
 
 /**
+ * Zoom desde el que se dibujan las aerovías solo inferiores cuando están a la vista las dos
+ * clases: en la vista de Chile se superponen con las superiores, que siguen el mismo corredor.
+ * Con «Inferiores» sola se dibujan a cualquier zoom: es lo que se pidió ver.
+ */
+export const LOWER_AIRWAYS_MIN_ZOOM = 6;
+
+/** Si las aerovías solo inferiores esperan a que se acerque el mapa. */
+export const lowerAirwaysWaitForZoom = (visibility: LayerVisibility) =>
+  visibility.airwaysUpper && visibility.airwaysLower;
+
+const zoomedIn: ExpressionSpecification = ['>=', ['zoom'], LOWER_AIRWAYS_MIN_ZOOM];
+
+/**
  * Qué aerovías se dibujan, por nivel y por red (N-05). Una `both` es superior e inferior a la vez:
  * se ve con cualquiera de las dos casillas. El filtro de red oculta la otra red en vez de exigir
  * la elegida, así una aerovía de sigla sin clasificar sigue a la vista con cualquier filtro.
@@ -108,10 +121,13 @@ export function airwayFilter(visibility: LayerVisibility): ExpressionSpecificati
   if (visibility.airwaysUpper) levels.push('upper');
   if (visibility.airwaysLower) levels.push('lower');
   if (levels.length > 0) levels.push('both');
-  const byLevel: ExpressionSpecification = ['in', ['get', 'levels'], ['literal', levels]];
-  if (visibility.airwayNetwork === 'all') return byLevel;
-  const other: AirwayNetwork = visibility.airwayNetwork === 'regional' ? 'national' : 'regional';
-  return ['all', byLevel, ['!=', ['get', 'network'], other]];
+  const conditions: ExpressionSpecification[] = [['in', ['get', 'levels'], ['literal', levels]]];
+  if (lowerAirwaysWaitForZoom(visibility)) conditions.push(['any', ['!=', ['get', 'levels'], 'lower'], zoomedIn]);
+  if (visibility.airwayNetwork !== 'all') {
+    const other: AirwayNetwork = visibility.airwayNetwork === 'regional' ? 'national' : 'regional';
+    conditions.push(['!=', ['get', 'network'], other]);
+  }
+  return conditions.length === 1 ? (conditions[0] as ExpressionSpecification) : ['all', ...conditions];
 }
 
 /** El fondo: de dónde salen sus archivos y si se dibuja solo la región o el mundo entero. */
@@ -317,11 +333,14 @@ export function mapStyle(
       layout: { visibility: show(airways) },
       paint: { 'line-color': palette.airwayUpper, 'line-width': 1.4 },
     },
+    // El trazo inferior de una `both` aparece con las solo inferiores: lejos, se ve como superior.
     {
       id: 'airways-both',
       type: 'line',
       source: 'airways',
-      filter: ['all', shown, ['==', ['get', 'levels'], 'both']],
+      filter: lowerAirwaysWaitForZoom(visibility)
+        ? ['all', shown, ['==', ['get', 'levels'], 'both'], zoomedIn]
+        : ['all', shown, ['==', ['get', 'levels'], 'both']],
       layout: { visibility: show(airways) },
       paint: { 'line-color': palette.airwayLower, 'line-width': 1.4, 'line-dasharray': [3, 3] },
     },

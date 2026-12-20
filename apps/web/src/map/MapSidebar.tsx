@@ -9,7 +9,7 @@ import { Link } from 'react-router-dom';
 import type { MapScope } from './basemap.js';
 import { adminPath } from './features.js';
 import type { IncompleteAirway, Unplaced } from './features.js';
-import { ELEVATION_BANDS_FT } from './style.js';
+import { ELEVATION_BANDS_FT, lowerAirwaysWaitForZoom } from './style.js';
 import type { AirwayNetworkFilter, LayerToggle, LayerVisibility, Selection } from './style.js';
 import styles from './MapSidebar.module.css';
 
@@ -151,6 +151,11 @@ export function MapSidebar(props: MapSidebarProps) {
             </label>
           ))}
         </div>
+        {lowerAirwaysWaitForZoom(visibility) ? (
+          <p className={styles.hint}>
+            Con las dos, las solo inferiores aparecen al acercar el mapa; con «Inferiores» sola, siempre.
+          </p>
+        ) : null}
         {visibility.airwayNetwork !== 'all' && airwaysOn ? (
           <p className={styles.hint}>
             Según la letra de la sigla (OACI, Anexo 11). La red internacional también la usan vuelos

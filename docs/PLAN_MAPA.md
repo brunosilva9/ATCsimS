@@ -116,7 +116,9 @@ Los cambios se diseñan para el mundo, aunque se carguen solo datos de Chile:
   filtran por nivel (superiores, inferiores) y por red (internacional o nacional), sin trabajo
   del ATC: el nivel es el campo `levels` y la red sale de la letra de la sigla según el Anexo 11
   de OACI, apéndice 1 (`airwayDesignator` en `core`). Una sigla que no sigue la norma queda sin
-  clasificar y se ve con cualquier filtro de red.
+  clasificar y se ve con cualquier filtro de red. Con las dos clases a la vista, las solo
+  inferiores aparecen desde el zoom 6, porque en la vista de Chile se superponen con las
+  superiores; con «Inferiores» sola se ven a cualquier zoom.
 - Fixes con su tipo (waypoint, VOR, DME). Los fixes sin coordenadas aparecen en un panel lateral
   "sin ubicar", con acceso directo a su edición en `/admin`.
 - TMA Santiago resaltado.

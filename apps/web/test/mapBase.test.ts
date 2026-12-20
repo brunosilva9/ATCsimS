@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { MAP_REGION, baseUrls, inRegion, readTilePack, reliefTile } from '../src/map/basemap.js';
-import { ELEVATION_BANDS_FT, airwayFilter, elevationRamp, mapStyle } from '../src/map/style.js';
+import { ELEVATION_BANDS_FT, LOWER_AIRWAYS_MIN_ZOOM, airwayFilter, elevationRamp, mapStyle } from '../src/map/style.js';
 import type { LayerVisibility, MapPalette } from '../src/map/style.js';
 
 /** Un paquete como el de packTiles (tools/map-pack.mjs): largo del índice, índice y cuerpos. */
@@ -127,22 +127,31 @@ describe('estilo del mapa', () => {
 });
 
 describe('filtro de aerovías (N-05)', () => {
-  // Evalúa la expresión de airwayFilter sobre las propiedades de una aerovía, con las tres
-  // operaciones que usa: all, in y !=.
-  function evaluate(expr: unknown, props: Record<string, unknown>): unknown {
+  // Evalúa una expresión de filtro sobre las propiedades de una aerovía y un zoom, con las
+  // operaciones que usan los filtros de aerovías.
+  function evaluate(expr: unknown, props: Record<string, unknown>, zoom: number): unknown {
     if (!Array.isArray(expr)) return expr;
     const [op, ...args] = expr as [string, ...unknown[]];
+    const arg = (i: number) => evaluate(args[i], props, zoom);
     switch (op) {
       case 'get':
         return props[args[0] as string] ?? null;
       case 'literal':
         return args[0];
+      case 'zoom':
+        return zoom;
       case 'all':
-        return args.every((a) => evaluate(a, props) === true);
+        return args.every((_, i) => arg(i) === true);
+      case 'any':
+        return args.some((_, i) => arg(i) === true);
       case 'in':
-        return (evaluate(args[1], props) as unknown[]).includes(evaluate(args[0], props));
+        return (arg(1) as unknown[]).includes(arg(0));
+      case '==':
+        return arg(0) === arg(1);
       case '!=':
-        return evaluate(args[0], props) !== evaluate(args[1], props);
+        return arg(0) !== arg(1);
+      case '>=':
+        return (arg(0) as number) >= (arg(1) as number);
       default:
         throw new Error(`operación no prevista: ${op}`);
     }
@@ -154,8 +163,8 @@ describe('filtro de aerovías (N-05)', () => {
     { ident: 'V103', levels: 'lower', network: 'national' },
     { ident: 'RUTA1', levels: 'lower', network: null },
   ];
-  const shown = (v: Partial<LayerVisibility>) =>
-    sample.filter((p) => evaluate(airwayFilter({ ...visibility, ...v }), p) === true).map((p) => p.ident);
+  const shown = (v: Partial<LayerVisibility>, zoom = LOWER_AIRWAYS_MIN_ZOOM) =>
+    sample.filter((p) => evaluate(airwayFilter({ ...visibility, ...v }), p, zoom) === true).map((p) => p.ident);
 
   it('muestra todas con las dos casillas y sin filtro de red', () => {
     expect(shown({})).toEqual(['UL302', 'UT200', 'A307', 'V103', 'RUTA1']);
@@ -165,6 +174,21 @@ describe('filtro de aerovías (N-05)', () => {
     expect(shown({ airwaysLower: false })).toEqual(['UL302', 'UT200']);
     expect(shown({ airwaysUpper: false })).toEqual(['UT200', 'A307', 'V103', 'RUTA1']);
     expect(shown({ airwaysUpper: false, airwaysLower: false })).toEqual([]);
+  });
+
+  it('con las dos casillas, las solo inferiores esperan a que se acerque el mapa', () => {
+    const far = LOWER_AIRWAYS_MIN_ZOOM - 1;
+    expect(shown({}, far)).toEqual(['UL302', 'UT200']);
+    expect(shown({ airwaysUpper: false }, far)).toEqual(['UT200', 'A307', 'V103', 'RUTA1']);
+    // El trazo inferior de una `both` aparece con ellas.
+    const both = (v: Partial<LayerVisibility>, zoom: number) => {
+      const style = mapStyle(palette, data, { ...visibility, ...v }, null, { urls, scope: 'chile' });
+      const layer = style.layers.find((l) => l.id === 'airways-both') as { filter: unknown };
+      return evaluate(layer.filter, sample[1]!, zoom);
+    };
+    expect(both({}, far)).toBe(false);
+    expect(both({}, LOWER_AIRWAYS_MIN_ZOOM)).toBe(true);
+    expect(both({ airwaysUpper: false }, far)).toBe(true);
   });
 
   it('filtra por red sin ocultar la de sigla sin clasificar', () => {
