@@ -27,7 +27,8 @@
 
 .row {
   display: flex;
-  gap: 8px;
+  flex-wrap: wrap;
+  gap: 4px 8px;
 }
 
 .button {
@@ -63,6 +64,12 @@
   gap: 6px;
   font-size: 13px;
   cursor: pointer;
+}
+
+/* La red no se puede elegir sin aerovías a la vista. */
+.checkOff {
+  color: var(--text-muted);
+  cursor: not-allowed;
 }
 
 .details {

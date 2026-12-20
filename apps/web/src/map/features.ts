@@ -6,8 +6,15 @@
  * la lista de «sin ubicar», y una aerovía se corta donde falta un fix en vez de unir los vecinos.
  */
 
-import { aerodromeGaps, airwaySequences, airwayUnplacedFixes, fixGaps, hasPosition } from '@brunosilva9/atcsims-core';
-import type { Aerodrome, Airway, Coordinates, Fix, MissingData } from '@brunosilva9/atcsims-core';
+import {
+  aerodromeGaps,
+  airwayDesignator,
+  airwaySequences,
+  airwayUnplacedFixes,
+  fixGaps,
+  hasPosition,
+} from '@brunosilva9/atcsims-core';
+import type { Aerodrome, Airway, AirwayNetwork, Coordinates, Fix, MissingData } from '@brunosilva9/atcsims-core';
 import type { Feature, FeatureCollection, LineString, Point, Position } from 'geojson';
 
 /** El código de plan de vuelo para un aeródromo sin OACI: no es un aeródromo y no se ubica. */
@@ -31,6 +38,8 @@ export interface FixProps {
 export interface AirwayProps {
   readonly ident: string;
   readonly levels: Airway['levels'];
+  /** La red que dice la sigla; null si la sigla no sigue el Anexo 11 (el filtro no la oculta). */
+  readonly network: AirwayNetwork | null;
   readonly complete: boolean;
 }
 
@@ -91,7 +100,8 @@ export function airwayCollection(
   const features: Feature<LineString, AirwayProps>[] = [];
   for (const airway of airways) {
     const complete = airwayUnplacedFixes(airway, coordinates).length === 0;
-    const properties: AirwayProps = { ident: airway.ident, levels: airway.levels, complete };
+    const network = airwayDesignator(airway.ident)?.network ?? null;
+    const properties: AirwayProps = { ident: airway.ident, levels: airway.levels, network, complete };
     for (const sequence of airwaySequences(airway)) {
       let run: Position[] = [];
       const flush = () => {

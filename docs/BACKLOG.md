@@ -351,6 +351,11 @@ tiene 115 aerovías, todas completas: sus 329 fixes tienen posición. Quedan por
 - 7 fixes nuevos a menos de 60 NM de SCEL, creados como `ENR`: decidir si son del TMA (VISEK,
   TELAG, SABLA, KODVO, RIBLA, NIDMU, PABEK).
 
+El 20 de diciembre de 2026, a pedido del usuario para no saturar el mapa, se agregó a la etapa 1
+el filtro de aerovías por nivel y por red (PLAN_MAPA.md §7), sin trabajo del ATC: de las 115,
+69 son superiores (37 solo superiores y 32 superiores e inferiores) y 78 inferiores; por la sigla,
+40 son de la red internacional y 75 nacionales, y ninguna queda sin clasificar.
+
 Falta revisar la vista en el navegador con los aeródromos y las aerovías cargados.
 
 ### N-13 · Datos de vigilancia radar del TMA

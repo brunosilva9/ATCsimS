@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { MAP_REGION, baseUrls, inRegion, readTilePack, reliefTile } from '../src/map/basemap.js';
-import { ELEVATION_BANDS_FT, elevationRamp, mapStyle } from '../src/map/style.js';
+import { ELEVATION_BANDS_FT, airwayFilter, elevationRamp, mapStyle } from '../src/map/style.js';
 import type { LayerVisibility, MapPalette } from '../src/map/style.js';
 
 /** Un paquete como el de packTiles (tools/map-pack.mjs): largo del índice, índice y cuerpos. */
@@ -86,7 +86,9 @@ const empty = { type: 'FeatureCollection' as const, features: [] };
 const data = { aerodromes: empty, fixes: empty, airways: empty };
 const visibility: LayerVisibility = {
   aerodromes: true,
-  airways: true,
+  airwaysUpper: true,
+  airwaysLower: true,
+  airwayNetwork: 'all',
   fixes: true,
   labels: true,
   cities: true,
@@ -121,5 +123,68 @@ describe('estilo del mapa', () => {
     expect(ids.indexOf('elevation')).toBeLessThan(ids.indexOf('lakes'));
     expect(ids.indexOf('relief')).toBeLessThan(ids.indexOf('airways-lower'));
     expect(on.layers.find((l) => l.id === 'relief')?.layout).toMatchObject({ visibility: 'none' });
+  });
+});
+
+describe('filtro de aerovías (N-05)', () => {
+  // Evalúa la expresión de airwayFilter sobre las propiedades de una aerovía, con las tres
+  // operaciones que usa: all, in y !=.
+  function evaluate(expr: unknown, props: Record<string, unknown>): unknown {
+    if (!Array.isArray(expr)) return expr;
+    const [op, ...args] = expr as [string, ...unknown[]];
+    switch (op) {
+      case 'get':
+        return props[args[0] as string] ?? null;
+      case 'literal':
+        return args[0];
+      case 'all':
+        return args.every((a) => evaluate(a, props) === true);
+      case 'in':
+        return (evaluate(args[1], props) as unknown[]).includes(evaluate(args[0], props));
+      case '!=':
+        return evaluate(args[0], props) !== evaluate(args[1], props);
+      default:
+        throw new Error(`operación no prevista: ${op}`);
+    }
+  }
+  const sample = [
+    { ident: 'UL302', levels: 'upper', network: 'regional' },
+    { ident: 'UT200', levels: 'both', network: 'national' },
+    { ident: 'A307', levels: 'lower', network: 'regional' },
+    { ident: 'V103', levels: 'lower', network: 'national' },
+    { ident: 'RUTA1', levels: 'lower', network: null },
+  ];
+  const shown = (v: Partial<LayerVisibility>) =>
+    sample.filter((p) => evaluate(airwayFilter({ ...visibility, ...v }), p) === true).map((p) => p.ident);
+
+  it('muestra todas con las dos casillas y sin filtro de red', () => {
+    expect(shown({})).toEqual(['UL302', 'UT200', 'A307', 'V103', 'RUTA1']);
+  });
+
+  it('la que es superior e inferior se ve con cualquiera de las dos casillas', () => {
+    expect(shown({ airwaysLower: false })).toEqual(['UL302', 'UT200']);
+    expect(shown({ airwaysUpper: false })).toEqual(['UT200', 'A307', 'V103', 'RUTA1']);
+    expect(shown({ airwaysUpper: false, airwaysLower: false })).toEqual([]);
+  });
+
+  it('filtra por red sin ocultar la de sigla sin clasificar', () => {
+    expect(shown({ airwayNetwork: 'regional' })).toEqual(['UL302', 'A307', 'RUTA1']);
+    expect(shown({ airwayNetwork: 'national' })).toEqual(['UT200', 'V103', 'RUTA1']);
+    expect(shown({ airwayNetwork: 'regional', airwaysLower: false })).toEqual(['UL302']);
+  });
+
+  it('aplica el filtro a las líneas, al clic y a los nombres, y apaga las capas sin casillas', () => {
+    const style = mapStyle(palette, data, { ...visibility, airwayNetwork: 'national' }, null, { urls, scope: 'chile' });
+    const filter = airwayFilter({ ...visibility, airwayNetwork: 'national' });
+    expect(style.layers.find((l) => l.id === 'airways-hit')).toMatchObject({ filter });
+    expect(style.layers.find((l) => l.id === 'airways-label')).toMatchObject({ filter });
+    expect((style.layers.find((l) => l.id === 'airways-lower') as { filter: unknown[] }).filter[1]).toEqual(filter);
+    const off = mapStyle(palette, data, { ...visibility, airwaysUpper: false, airwaysLower: false }, null, {
+      urls,
+      scope: 'chile',
+    });
+    expect(off.layers.filter((l) => l.id.startsWith('airways')).map((l) => l.layout?.visibility)).toEqual(
+      Array(6).fill('none')
+    );
   });
 });

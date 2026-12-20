@@ -10,7 +10,7 @@ import type { MapScope } from './basemap.js';
 import { adminPath } from './features.js';
 import type { IncompleteAirway, Unplaced } from './features.js';
 import { ELEVATION_BANDS_FT } from './style.js';
-import type { LayerVisibility, Selection } from './style.js';
+import type { AirwayNetworkFilter, LayerToggle, LayerVisibility, Selection } from './style.js';
 import styles from './MapSidebar.module.css';
 
 export interface MapMissing {
@@ -28,19 +28,31 @@ export interface MapSidebarProps {
   /** null si ningún fix del TMA tiene coordenadas: no hay a dónde ir. */
   readonly onTma: (() => void) | null;
   readonly missing: MapMissing;
+  /** Aerovías cuya sigla no sigue el Anexo 11: el filtro de red no las oculta. */
+  readonly unclassifiedAirways: readonly string[];
   readonly onSelect: (selection: Selection) => void;
   readonly isAdmin: boolean;
   readonly children: ReactNode;
 }
 
-const LAYER_LABELS: readonly [keyof LayerVisibility, string][] = [
+const LAYER_LABELS: readonly [LayerToggle, string][] = [
   ['aerodromes', 'Aeródromos'],
-  ['airways', 'Aerovías'],
   ['fixes', 'Fixes'],
   ['labels', 'Nombres'],
 ];
 
-const REFERENCE_LABELS: readonly [keyof LayerVisibility, string][] = [
+const AIRWAY_LABELS: readonly [LayerToggle, string][] = [
+  ['airwaysUpper', 'Superiores'],
+  ['airwaysLower', 'Inferiores'],
+];
+
+const NETWORKS: readonly [AirwayNetworkFilter, string][] = [
+  ['all', 'Todas'],
+  ['regional', 'Internacional'],
+  ['national', 'Nacional'],
+];
+
+const REFERENCE_LABELS: readonly [LayerToggle, string][] = [
   ['cities', 'Ciudades'],
   ['peaks', 'Cumbres'],
   ['relief', 'Relieve'],
@@ -62,8 +74,10 @@ const ELEVATION_LEGEND = ELEVATION_BANDS_FT.map((ft, i) => {
 });
 
 export function MapSidebar(props: MapSidebarProps) {
-  const { visibility, onVisibility, scope, onScope, onChile, onTma, missing, onSelect, isAdmin, children } = props;
-  const toggles = (labels: readonly [keyof LayerVisibility, string][]) => (
+  const { visibility, onVisibility, scope, onScope, onChile, onTma, missing, unclassifiedAirways, onSelect, isAdmin, children } =
+    props;
+  const airwaysOn = visibility.airwaysUpper || visibility.airwaysLower;
+  const toggles = (labels: readonly [LayerToggle, string][]) => (
     <div className={styles.layers}>
       {labels.map(([key, label]) => (
         <label key={key} className={styles.check}>
@@ -118,6 +132,37 @@ export function MapSidebar(props: MapSidebarProps) {
       <section className={styles.block}>
         <h3 className={styles.title}>Capas</h3>
         {toggles(LAYER_LABELS)}
+      </section>
+
+      <section className={styles.block}>
+        <h3 className={styles.title}>Aerovías</h3>
+        {toggles(AIRWAY_LABELS)}
+        <div className={styles.row} role="radiogroup" aria-label="Red de aerovías">
+          {NETWORKS.map(([value, label]) => (
+            <label key={value} className={airwaysOn ? styles.check : `${styles.check} ${styles.checkOff}`}>
+              <input
+                type="radio"
+                name="map-airway-network"
+                checked={visibility.airwayNetwork === value}
+                disabled={!airwaysOn}
+                onChange={() => onVisibility({ ...visibility, airwayNetwork: value })}
+              />
+              {label}
+            </label>
+          ))}
+        </div>
+        {visibility.airwayNetwork !== 'all' && airwaysOn ? (
+          <p className={styles.hint}>
+            Según la letra de la sigla (OACI, Anexo 11). La red internacional también la usan vuelos
+            nacionales.
+          </p>
+        ) : null}
+        {unclassifiedAirways.length > 0 ? (
+          <p className={styles.hint}>
+            Sin clasificar, se ven con cualquier red: {unclassifiedAirways.join(', ')}. Su sigla no
+            sigue el Anexo 11.
+          </p>
+        ) : null}
       </section>
 
       <section className={styles.block}>

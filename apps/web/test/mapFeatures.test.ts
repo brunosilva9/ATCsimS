@@ -108,7 +108,17 @@ describe('airwayCollection (N-05)', () => {
     const airway: Airway = { ident: 'UT200', levels: 'both', fixes: ['A', 'B', 'D', 'E'], segments: [['A', 'B'], ['D', 'E']] };
     const { features } = airwayCollection([airway], coordinates);
     expect(features).toHaveLength(2);
-    expect(features[0]!.properties).toEqual({ ident: 'UT200', levels: 'both', complete: true });
+    expect(features[0]!.properties).toEqual({ ident: 'UT200', levels: 'both', network: 'national', complete: true });
+  });
+
+  it('lleva la red que dice la sigla, o null si no sigue el Anexo 11', () => {
+    const airways: Airway[] = [
+      { ident: 'UL302', levels: 'upper', fixes: ['A', 'B'] },
+      { ident: 'V103', levels: 'lower', fixes: ['A', 'B'] },
+      { ident: 'RUTA1', levels: 'lower', fixes: ['A', 'B'] },
+    ];
+    const networks = airwayCollection(airways, coordinates).features.map((f) => f.properties.network);
+    expect(networks).toEqual(['regional', 'national', null]);
   });
 
   it('lista las aerovías cortadas con los fixes que les faltan', () => {

@@ -8,6 +8,7 @@
 
 import 'maplibre-gl/dist/maplibre-gl.css';
 
+import { airwayDesignator } from '@brunosilva9/atcsims-core';
 import { AttributionControl, Map as MapLibreMap, ScaleControl, setWorkerUrl } from 'maplibre-gl';
 import type { LngLatBoundsLike } from 'maplibre-gl';
 // El worker se resuelve en tiempo de ejecución a partir de la URL del módulo, que Vite cambia al
@@ -48,7 +49,9 @@ const CHILE_BOUNDS: LngLatBoundsLike = [
 // Lo de referencia arranca apagado salvo las ciudades: el relieve baja su archivo al activarse.
 const INITIAL_LAYERS: LayerVisibility = {
   aerodromes: true,
-  airways: true,
+  airwaysUpper: true,
+  airwaysLower: true,
+  airwayNetwork: 'all',
   fixes: true,
   labels: true,
   cities: true,
@@ -112,6 +115,10 @@ export function AirspaceMap() {
       airways: incompleteAirways(airways, coordinates),
     }),
     [fixes, aerodromes, tmaAerodrome, airways, coordinates]
+  );
+  const unclassifiedAirways = useMemo(
+    () => airways.filter((a) => airwayDesignator(a.ident) === null).map((a) => a.ident),
+    [airways]
   );
 
   const container = useRef<HTMLDivElement | null>(null);
@@ -280,6 +287,7 @@ export function AirspaceMap() {
                   ])
           }
           missing={missing}
+          unclassifiedAirways={unclassifiedAirways}
           onSelect={setSelection}
           isAdmin={isAdmin}
         >

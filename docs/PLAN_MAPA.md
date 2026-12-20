@@ -112,7 +112,11 @@ Los cambios se diseñan para el mundo, aunque se carguen solo datos de Chile:
 - Vista `/map`, con globo al alejar y proyección plana al acercar.
 - Aeródromos chilenos con icono por tipo y tamaño por categoría. Al seleccionarlo, una ficha con
   sus datos y un **indicador de completitud** que lista lo que falta.
-- Aerovías como líneas, diferenciadas entre superiores e inferiores, con su designador.
+- Aerovías como líneas, diferenciadas entre superiores e inferiores, con su designador. Se
+  filtran por nivel (superiores, inferiores) y por red (internacional o nacional), sin trabajo
+  del ATC: el nivel es el campo `levels` y la red sale de la letra de la sigla según el Anexo 11
+  de OACI, apéndice 1 (`airwayDesignator` en `core`). Una sigla que no sigue la norma queda sin
+  clasificar y se ve con cualquier filtro de red.
 - Fixes con su tipo (waypoint, VOR, DME). Los fixes sin coordenadas aparecen en un panel lateral
   "sin ubicar", con acceso directo a su edición en `/admin`.
 - TMA Santiago resaltado.

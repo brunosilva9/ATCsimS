@@ -3,6 +3,7 @@
  * navegación, con los colores de tokens.css. Todo el estilo sale de aquí.
  */
 
+import type { AirwayNetwork } from '@brunosilva9/atcsims-core';
 import type { ExpressionSpecification, LayerSpecification, SourceSpecification, StyleSpecification } from 'maplibre-gl';
 import type { FeatureCollection, LineString, Point } from 'geojson';
 
@@ -76,15 +77,41 @@ export interface MapData {
   readonly airways: FeatureCollection<LineString, AirwayProps>;
 }
 
+/** Red de aerovías que se dibuja: todas, o solo la regional (internacional) o la nacional. */
+export type AirwayNetworkFilter = 'all' | AirwayNetwork;
+
 export interface LayerVisibility {
   readonly aerodromes: boolean;
-  readonly airways: boolean;
+  readonly airwaysUpper: boolean;
+  readonly airwaysLower: boolean;
+  readonly airwayNetwork: AirwayNetworkFilter;
   readonly fixes: boolean;
   readonly labels: boolean;
   readonly cities: boolean;
   readonly peaks: boolean;
   readonly relief: boolean;
   readonly elevation: boolean;
+}
+
+/** Las capas que se prenden y apagan con una casilla. */
+export type LayerToggle = {
+  [K in keyof LayerVisibility]: LayerVisibility[K] extends boolean ? K : never;
+}[keyof LayerVisibility];
+
+/**
+ * Qué aerovías se dibujan, por nivel y por red (N-05). Una `both` es superior e inferior a la vez:
+ * se ve con cualquiera de las dos casillas. El filtro de red oculta la otra red en vez de exigir
+ * la elegida, así una aerovía de sigla sin clasificar sigue a la vista con cualquier filtro.
+ */
+export function airwayFilter(visibility: LayerVisibility): ExpressionSpecification {
+  const levels: string[] = [];
+  if (visibility.airwaysUpper) levels.push('upper');
+  if (visibility.airwaysLower) levels.push('lower');
+  if (levels.length > 0) levels.push('both');
+  const byLevel: ExpressionSpecification = ['in', ['get', 'levels'], ['literal', levels]];
+  if (visibility.airwayNetwork === 'all') return byLevel;
+  const other: AirwayNetwork = visibility.airwayNetwork === 'regional' ? 'national' : 'regional';
+  return ['all', byLevel, ['!=', ['get', 'network'], other]];
 }
 
 /** El fondo: de dónde salen sus archivos y si se dibuja solo la región o el mundo entero. */
@@ -267,6 +294,8 @@ export function mapStyle(
 ): StyleSpecification {
   const labels = (on: boolean) => show(on && visibility.labels);
   const selectedId = selection?.id ?? '';
+  const airways = visibility.airwaysUpper || visibility.airwaysLower;
+  const shown = airwayFilter(visibility);
 
   const layers: LayerSpecification[] = [
     ...baseLayers(palette, visibility, base.scope),
@@ -276,32 +305,32 @@ export function mapStyle(
       id: 'airways-lower',
       type: 'line',
       source: 'airways',
-      filter: ['==', ['get', 'levels'], 'lower'],
-      layout: { visibility: show(visibility.airways) },
+      filter: ['all', shown, ['==', ['get', 'levels'], 'lower']],
+      layout: { visibility: show(airways) },
       paint: { 'line-color': palette.airwayLower, 'line-width': 1.4 },
     },
     {
       id: 'airways-upper',
       type: 'line',
       source: 'airways',
-      filter: ['in', ['get', 'levels'], ['literal', ['upper', 'both']]],
-      layout: { visibility: show(visibility.airways) },
+      filter: ['all', shown, ['in', ['get', 'levels'], ['literal', ['upper', 'both']]]],
+      layout: { visibility: show(airways) },
       paint: { 'line-color': palette.airwayUpper, 'line-width': 1.4 },
     },
     {
       id: 'airways-both',
       type: 'line',
       source: 'airways',
-      filter: ['==', ['get', 'levels'], 'both'],
-      layout: { visibility: show(visibility.airways) },
+      filter: ['all', shown, ['==', ['get', 'levels'], 'both']],
+      layout: { visibility: show(airways) },
       paint: { 'line-color': palette.airwayLower, 'line-width': 1.4, 'line-dasharray': [3, 3] },
     },
     {
       id: 'airways-selected',
       type: 'line',
       source: 'airways',
-      filter: ['==', ['get', 'ident'], selection?.kind === 'airway' ? selectedId : ''],
-      layout: { visibility: show(visibility.airways), 'line-cap': 'round' },
+      filter: ['all', shown, ['==', ['get', 'ident'], selection?.kind === 'airway' ? selectedId : '']],
+      layout: { visibility: show(airways), 'line-cap': 'round' },
       paint: { 'line-color': palette.accent, 'line-width': 4, 'line-opacity': 0.55 },
     },
     // Una línea de 1,4 px es difícil de acertar con el mouse: esta, invisible y ancha, recibe el clic.
@@ -309,15 +338,17 @@ export function mapStyle(
       id: 'airways-hit',
       type: 'line',
       source: 'airways',
-      layout: { visibility: show(visibility.airways) },
+      filter: shown,
+      layout: { visibility: show(airways) },
       paint: { 'line-color': palette.accent, 'line-width': 12, 'line-opacity': 0 },
     },
     {
       id: 'airways-label',
       type: 'symbol',
       source: 'airways',
+      filter: shown,
       layout: {
-        visibility: labels(visibility.airways),
+        visibility: labels(airways),
         'symbol-placement': 'line',
         'text-field': ['get', 'ident'],
         'text-font': FONT_BOLD,

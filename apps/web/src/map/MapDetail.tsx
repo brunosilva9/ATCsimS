@@ -4,8 +4,8 @@
  * elige desde la lista de sin ubicar.
  */
 
-import { aerodromeGaps, airwaySequences, fixGaps, hasPosition } from '@brunosilva9/atcsims-core';
-import type { MissingData } from '@brunosilva9/atcsims-core';
+import { aerodromeGaps, airwayDesignator, airwaySequences, fixGaps, hasPosition } from '@brunosilva9/atcsims-core';
+import type { AirwayNavigation, AirwayNetwork, MissingData } from '@brunosilva9/atcsims-core';
 import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 
@@ -31,6 +31,9 @@ const POSITION_SOURCES: Record<string, string> = {
 const sourceLabel = (source: string | undefined) => (source ? (POSITION_SOURCES[source] ?? source) : null);
 
 const LEVELS: Record<string, string> = { upper: 'Superior', lower: 'Inferior', both: 'Superior e inferior' };
+
+const NETWORKS: Record<AirwayNetwork, string> = { regional: 'Internacional (regional OACI)', national: 'Nacional' };
+const NAVIGATION: Record<AirwayNavigation, string> = { rnav: 'RNAV', conventional: 'Convencional' };
 
 const coords = (lat: number | null | undefined, lon: number | null | undefined) =>
   typeof lat === 'number' && typeof lon === 'number' ? `${lat.toFixed(4)}, ${lon.toFixed(4)}` : null;
@@ -107,11 +110,16 @@ export function MapDetail({ selection, onSelect, isAdmin }: MapDetailProps) {
   const airway = airways.find((x) => x.ident === selection.id);
   if (airway === undefined) return <Gone id={selection.id} />;
   const sequences = airwaySequences(airway);
+  const designator = airwayDesignator(airway.ident);
   return (
     <Card
       id={airway.ident}
       name={null}
-      rows={[['Niveles', LEVELS[airway.levels] ?? airway.levels]]}
+      rows={[
+        ['Niveles', LEVELS[airway.levels] ?? airway.levels],
+        ['Red', designator === null ? 'Sin clasificar: la sigla no sigue el Anexo 11' : NETWORKS[designator.network]],
+        ['Navegación', designator === null ? null : NAVIGATION[designator.navigation]],
+      ]}
       gaps={sequences.length === 0 ? [{ field: 'fixes', label: 'secuencia de fixes' }] : []}
       edit={isAdmin ? adminPath('airways', airway.ident) : null}
     >
