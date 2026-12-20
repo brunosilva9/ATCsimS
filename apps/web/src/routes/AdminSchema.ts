@@ -8,8 +8,8 @@
  * a propósito, para que un documento creado desde /admin conviva con uno subido desde ahí).
  */
 
-import { dmeDefinitionOf, dmeFixPosition, hasPartialDme } from '@brunosilva9/atcsims-core';
-import type { Fix } from '@brunosilva9/atcsims-core';
+import { dmeDefinitionOf, dmeFixPosition, hasPartialDme, openPolygon, polygonIssues } from '@brunosilva9/atcsims-core';
+import type { Fix, LatLon } from '@brunosilva9/atcsims-core';
 
 export type FieldType =
   | 'text'
@@ -59,6 +59,11 @@ export interface NestedArrayFieldSchema extends FieldSchemaBase {
    * posicion de la fila, 1, 2, 3… (N-04). Las filas se reordenan con los botones del formulario.
    */
   readonly sequenceKey?: string;
+  /**
+   * Las filas son los vértices de un polígono, `{ lat, lon }` en orden (N-23): se reordenan con
+   * los botones, no se numeran, y no se guarda un polígono que `polygonIssues` rechace.
+   */
+  readonly polygon?: boolean;
 }
 
 export type FieldSchema = FieldSchemaBase | SelectFieldSchema | NestedArrayFieldSchema;
@@ -342,9 +347,39 @@ export function dmeProblems(record: Record<string, unknown>, fixes: readonly Fix
     : [];
 }
 
+const polygonFields = (fields: readonly FieldSchema[]) =>
+  fields.filter((f): f is NestedArrayFieldSchema => f.type === 'nestedArray' && (f as NestedArrayFieldSchema).polygon === true);
+
+/** Vértices completos de un polígono; las filas a medias las informa `fieldProblems`. */
+const verticesOf = (value: unknown): LatLon[] =>
+  Array.isArray(value)
+    ? value.filter(
+        (v): v is LatLon =>
+          v !== null && typeof v === 'object' && typeof (v as LatLon).lat === 'number' && typeof (v as LatLon).lon === 'number'
+      )
+    : [];
+
+/** Sin el último vértice cuando repite el primero, como se copian del AIP (N-23). */
+export function openPolygons(fields: readonly FieldSchema[], record: Record<string, unknown>): Record<string, unknown> {
+  const out: Record<string, unknown> = { ...record };
+  for (const field of polygonFields(fields)) {
+    const value = out[field.key];
+    if (Array.isArray(value) && value.length === verticesOf(value).length) out[field.key] = openPolygon(value as LatLon[]);
+  }
+  return out;
+}
+
+/** Lo que impide guardar un polígono: pocos vértices, vértices repetidos o lados que se cruzan. */
+export function polygonProblems(fields: readonly FieldSchema[], record: Record<string, unknown>): string[] {
+  return polygonFields(fields).flatMap((field) =>
+    polygonIssues(verticesOf(record[field.key])).map((issue) => `${field.label}: ${issue}`)
+  );
+}
+
 /**
  * El registro como se valida y se guarda: tramos numerados, sin opcionales vacios y, en una
- * STAR, con la distancia de los tramos que no la tenian; en un punto DME, con su posicion.
+ * STAR, con la distancia de los tramos que no la tenian; en un punto DME, con su posicion; en un
+ * poligono, sin repetir el primer vertice al final.
  * Falta solo envolver los arreglos anidados (`wrapNestedArrays`), que se hace al escribir en
  * Firestore. `fixes` es la base actual, para ubicar la radioayuda de un punto DME.
  */
@@ -353,7 +388,7 @@ export function prepareRecord(
   draft: Record<string, unknown>,
   fixes: readonly Fix[] = []
 ): Record<string, unknown> {
-  const clean = omitEmptyOptionals(schema.fields, renumberSequences(schema.fields, draft));
+  const clean = openPolygons(schema.fields, omitEmptyOptionals(schema.fields, renumberSequences(schema.fields, draft)));
   if (schema.collection === 'procedures') return fillStarLegDistances(clean);
   if (schema.collection === 'fixes') return placeDmeFix(clean, fixes);
   return clean;
@@ -398,6 +433,20 @@ const LONGITUDE = { min: -180, max: 180 } as const;
 const DEGREES_EAST = { min: -180, max: 180 } as const;
 // `PositionSource` de core, con la opcion vacia de un dato sin declarar.
 const POSITION_SOURCES = ['', 'ourairports', 'aip', 'dependencia'];
+// `AirspaceType` de core.
+export const AIRSPACE_TYPES = ['FIR', 'TMA', 'CTR', 'RESTRICTED', 'DANGER', 'PROHIBITED'] as const;
+
+/** Los vértices de un polígono, en orden (N-23). */
+const polygon = (label: string): NestedArrayFieldSchema => ({
+  key: 'polygon',
+  label,
+  type: 'nestedArray',
+  polygon: true,
+  itemFields: [
+    nm('lat', 'Latitud', { required: true, ...LATITUDE }),
+    nm('lon', 'Longitud', { required: true, ...LONGITUDE }),
+  ],
+});
 
 export const ADMIN_SCHEMAS: readonly CollectionSchema[] = [
   {
@@ -955,6 +1004,51 @@ export const ADMIN_SCHEMAS: readonly CollectionSchema[] = [
       tx('adep', 'Origen'),
       tx('ades', 'Destino'),
       sel('category', 'Categoría', ['comercial', 'privado']),
+    ],
+  },
+  {
+    collection: 'airspaces',
+    label: 'Espacios aéreos',
+    definition: {
+      impact: 'consulta',
+      contains:
+        'Espacios aéreos con su polígono y sus límites verticales: las áreas restringidas (RESTRICTED), peligrosas (DANGER) y prohibidas (PROHIBITED) del AIP ENR 5.1 y, más adelante, FIR, TMA y CTR (ENR 2.1). Los vértices van en grados decimales, en orden y sin repetir el primero. Los límites, en pies sobre el nivel del mar: 0 es la superficie (GND), vacío es sin límite superior (UNL) y un nivel de vuelo se carga en pies (FL245 = 24500).',
+      usedFor:
+        'El Mapa los dibuja con su designador. El simulador radar los usará para la alerta de área (APW). Ningún cálculo de ATCsimS los lee.',
+      onEdit:
+        'Cambia el dibujo en el Mapa. No se guarda un polígono con menos de tres vértices, con dos vértices seguidos en el mismo punto o con lados que se cruzan, que suele ser un vértice fuera de orden. Si el último vértice repite el primero, se quita al guardar. En «Fuente», la sección y la enmienda del AIP.',
+      relations: [{ collection: 'minimumAltitudes', how: 'Las dos se dibujan en el Mapa y las usa el simulador radar para sus alertas.' }],
+    },
+    docId: { kind: 'field', field: 'id' },
+    fields: [
+      tx('id', 'Designador («SC-R27»)', { required: true }),
+      sel('type', 'Tipo', AIRSPACE_TYPES, { required: true }),
+      tx('name', 'Nombre', { required: true }),
+      nm('lowerFt', 'Límite inferior (ft, 0 = GND)', { required: true, min: 0, max: 66000 }),
+      nm('upperFt', 'Límite superior (ft, vacío = UNL)', { nullable: true, min: 0, max: 66000 }),
+      polygon('Vértices'),
+      tx('source', 'Fuente (sección y enmienda del AIP)', { nullable: true, optional: true }),
+    ],
+  },
+  {
+    collection: 'minimumAltitudes',
+    label: 'Altitudes mínimas',
+    definition: {
+      impact: 'consulta',
+      contains:
+        'Los sectores de la carta de altitudes mínimas de vigilancia ATC (MRVAC) de SCEL: nombre del sector, altitud mínima en pies, sus vértices y la carta de la que sale, con su enmienda y fecha. Los vértices van en grados decimales, en orden y sin repetir el primero; un nivel de vuelo se carga en pies (FL110 = 11000).',
+      usedFor:
+        'El Mapa dibuja cada sector con su altitud. El simulador radar los usará para la alerta de altitud mínima (MSAW). Ningún cálculo de ATCsimS los lee.',
+      onEdit:
+        'Cambia el sector en el Mapa. No se guarda un polígono con menos de tres vértices, con dos vértices seguidos en el mismo punto o con lados que se cruzan. Si el último vértice repite el primero, se quita al guardar. Cuando se publique otra carta, actualizar «Carta» en cada sector.',
+      relations: [{ collection: 'airspaces', how: 'Las dos se dibujan en el Mapa y las usa el simulador radar para sus alertas.' }],
+    },
+    docId: { kind: 'field', field: 'id' },
+    fields: [
+      tx('id', 'Sector («CHAPE»)', { required: true }),
+      nm('altitudeFt', 'Altitud mínima (ft)', { required: true, min: 0, max: 66000 }),
+      tx('chart', 'Carta (enmienda y fecha)', { required: true }),
+      polygon('Vértices'),
     ],
   },
 ];

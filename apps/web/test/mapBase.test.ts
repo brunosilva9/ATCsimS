@@ -74,6 +74,9 @@ const palette: MapPalette = {
   boundary: '#999',
   airwayUpper: '#36a',
   airwayLower: '#649',
+  airspace: '#277',
+  restricted: '#b36',
+  mva: '#762',
   text: '#111',
   textMuted: '#666',
   accent: '#08c',
@@ -83,12 +86,14 @@ const palette: MapPalette = {
   elevation: ['#1', '#2', '#3', '#4', '#5'],
 };
 const empty = { type: 'FeatureCollection' as const, features: [] };
-const data = { aerodromes: empty, fixes: empty, airways: empty };
+const data = { aerodromes: empty, fixes: empty, airways: empty, airspaces: empty, minimumAltitudes: empty };
 const visibility: LayerVisibility = {
   aerodromes: true,
   airwaysUpper: true,
   airwaysLower: true,
   airwayNetwork: 'all',
+  airspaces: true,
+  minimumAltitudes: false,
   fixes: true,
   labels: true,
   cities: true,
@@ -210,5 +215,33 @@ describe('filtro de aerovías (N-05)', () => {
     expect(off.layers.filter((l) => l.id.startsWith('airways')).map((l) => l.layout?.visibility)).toEqual(
       Array(6).fill('none')
     );
+  });
+});
+
+describe('espacios aéreos y altitudes mínimas (N-23)', () => {
+  const ids = (v: Partial<LayerVisibility>) =>
+    mapStyle(palette, data, { ...visibility, ...v }, null, { urls, scope: 'chile' }).layers;
+
+  it('dibuja los dos bajo las aerovías y sus nombres sobre ellas', () => {
+    const layers = ids({}).map((l) => l.id);
+    expect(layers.indexOf('mva-fill')).toBeLessThan(layers.indexOf('airspaces-fill'));
+    expect(layers.indexOf('airspaces-line')).toBeLessThan(layers.indexOf('airways-lower'));
+    expect(layers.indexOf('airspaces-label')).toBeGreaterThan(layers.indexOf('airways-label'));
+  });
+
+  it('cada capa sigue su casilla, y los nombres también la de Nombres', () => {
+    const layers = ids({ airspaces: false, minimumAltitudes: true });
+    const visibilityOf = (id: string) => layers.find((l) => l.id === id)?.layout?.visibility;
+    expect(visibilityOf('airspaces-fill')).toBe('none');
+    expect(visibilityOf('mva-fill')).toBe('visible');
+    expect(visibilityOf('mva-label')).toBe('visible');
+    const unlabeled = ids({ minimumAltitudes: true, labels: false });
+    expect(unlabeled.find((l) => l.id === 'mva-label')?.layout?.visibility).toBe('none');
+  });
+
+  it('el trazo cortado es solo de las áreas peligrosas', () => {
+    const layers = ids({});
+    expect(layers.find((l) => l.id === 'airspaces-danger')).toMatchObject({ filter: ['==', ['get', 'type'], 'DANGER'] });
+    expect(layers.find((l) => l.id === 'airspaces-line')).toMatchObject({ filter: ['!=', ['get', 'type'], 'DANGER'] });
   });
 });

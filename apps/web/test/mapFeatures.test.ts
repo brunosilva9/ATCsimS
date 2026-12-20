@@ -1,14 +1,19 @@
-import type { Aerodrome, Airway, Coordinates, Fix } from '@brunosilva9/atcsims-core';
+import type { Aerodrome, Airspace, Airway, Coordinates, Fix, MinimumAltitudeSector } from '@brunosilva9/atcsims-core';
 import { describe, expect, it } from 'vitest';
 
 import {
   adminPath,
   aerodromeCollection,
+  airspaceCollection,
+  airspaceLimits,
   airwayCollection,
+  feet,
   boundsOf,
   fixCollection,
   fixIconId,
   incompleteAirways,
+  minimumAltitudeCollection,
+  undrawableAreas,
   unplacedAerodromes,
   unplacedFixes,
 } from '../src/map/features.js';
@@ -162,5 +167,56 @@ describe('utilidades del mapa', () => {
 
   it('adminPath abre la pestaña y el registro de /admin', () => {
     expect(adminPath('fixes', 'D25AMB')).toBe('/admin?coleccion=fixes&registro=D25AMB');
+  });
+});
+
+describe('espacios aéreos y altitudes mínimas (N-23)', () => {
+  const square = [
+    { lat: -33.5, lon: -70.72 },
+    { lat: -33.5, lon: -70.6 },
+    { lat: -33.65, lon: -70.6 },
+    { lat: -33.65, lon: -70.72 },
+  ];
+  const r27: Airspace = { id: 'SC-R27', type: 'RESTRICTED', name: 'Escuela de Aviación', polygon: square, lowerFt: 0, upperFt: 9000 };
+
+  it('cierra el anillo de GeoJSON y rotula designador y límites', () => {
+    const [feature] = airspaceCollection([r27]).features;
+    const ring = feature!.geometry.coordinates[0]!;
+    expect(ring).toHaveLength(5);
+    expect(ring[0]).toEqual([-70.72, -33.5]);
+    expect(ring[4]).toEqual(ring[0]);
+    expect(feature!.properties).toEqual({ id: 'SC-R27', type: 'RESTRICTED', label: 'SC-R27\nGND–9000 ft' });
+  });
+
+  it('no repite el primer vértice si ya venía cerrado', () => {
+    const closed = { ...r27, polygon: [...square, square[0]!] };
+    expect(airspaceCollection([closed]).features[0]!.geometry.coordinates[0]).toHaveLength(5);
+  });
+
+  it('separa los miles con espacio solo desde las cinco cifras', () => {
+    expect(feet(2000)).toBe('2000');
+    expect(feet(10000)).toBe('10\u00a0000');
+    expect(feet(125000)).toBe('125\u00a0000');
+  });
+
+  it('escribe los límites como se publican', () => {
+    expect(airspaceLimits({ lowerFt: 0, upperFt: 9000 })).toBe('GND–9000 ft');
+    expect(airspaceLimits({ lowerFt: 2500, upperFt: null })).toBe('2500 ft–UNL');
+    expect(airspaceLimits({ lowerFt: 0, upperFt: 24500 })).toBe('GND–24\u00a0500 ft');
+  });
+
+  it('rotula cada sector con su altitud mínima', () => {
+    const chape: MinimumAltitudeSector = { id: 'CHAPE', altitudeFt: 7000, polygon: square, chart: 'MRVAC SCEL, AMDT 86' };
+    expect(minimumAltitudeCollection([chape]).features[0]!.properties).toEqual({ id: 'CHAPE', label: '7000 ft' });
+  });
+
+  it('no dibuja un polígono inválido y lo lista con su problema', () => {
+    const broken = { ...r27, id: 'SC-R99', polygon: square.slice(0, 2) };
+    const crossed = { ...r27, id: 'SC-R98', polygon: [square[0]!, square[2]!, square[1]!, square[3]!] };
+    expect(airspaceCollection([broken, crossed, r27]).features.map((f) => f.properties.id)).toEqual(['SC-R27']);
+    expect(undrawableAreas([broken, crossed, r27])).toEqual([
+      { id: 'SC-R98', gaps: [{ field: 'polygon', label: 'polígono: los lados 1 y 3 se cruzan' }] },
+      { id: 'SC-R99', gaps: [{ field: 'polygon', label: 'polígono: tiene 2 vértices; hacen falta al menos 3' }] },
+    ]);
   });
 });

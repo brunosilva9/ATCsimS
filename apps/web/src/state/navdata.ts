@@ -20,6 +20,7 @@ import { create } from 'zustand';
 import type {
   Aerodrome,
   AircraftType,
+  Airspace,
   Airway,
   Approach,
   CategoryPerformanceLevel,
@@ -29,6 +30,7 @@ import type {
   Fix,
   FlightRoute,
   HoldingPattern,
+  MinimumAltitudeSector,
   Operator,
   PerformanceTable,
   Procedure,
@@ -100,6 +102,10 @@ export interface NavdataState {
   readonly tma: Tma | null;
   readonly aerodromes: readonly Aerodrome[];
   readonly flightRoutes: readonly FlightRoute[];
+  /** Áreas restringidas y demás espacios aéreos con polígono (N-23). */
+  readonly airspaces: readonly Airspace[];
+  /** Sectores de la carta MRVAC de SCEL (N-23). */
+  readonly minimumAltitudes: readonly MinimumAltitudeSector[];
 
   // derivados, mismo criterio que packages/navdata/src/index.ts
   readonly coordinates: ReadonlyMap<string, Coordinates>;
@@ -136,6 +142,8 @@ const EMPTY: Pick<
   | 'tma'
   | 'aerodromes'
   | 'flightRoutes'
+  | 'airspaces'
+  | 'minimumAltitudes'
   | 'coordinates'
   | 'tmaFixes'
   | 'approachFixes'
@@ -160,6 +168,8 @@ const EMPTY: Pick<
   tma: null,
   aerodromes: [],
   flightRoutes: [],
+  airspaces: [],
+  minimumAltitudes: [],
   coordinates: new Map(),
   tmaFixes: [],
   approachFixes: [],
@@ -197,6 +207,8 @@ export const useNavdataStore = create<NavdataState>((set, get) => ({
         tmaSnap,
         aerodromes,
         flightRoutes,
+        airspaces,
+        minimumAltitudes,
       ] = await Promise.all([
         fetchCollection<Fix>('fixes'),
         fetchCollection<Procedure>('procedures'),
@@ -217,6 +229,8 @@ export const useNavdataStore = create<NavdataState>((set, get) => ({
         getDoc(doc(db, 'tma', 'scel')),
         fetchCollection<Aerodrome>('aerodromes'),
         fetchCollection<FlightRoute>('flightRoutes'),
+        fetchCollection<Airspace>('airspaces'),
+        fetchCollection<MinimumAltitudeSector>('minimumAltitudes'),
       ]);
 
       const fixes = rawFixes.filter((f) => !EXCLUDED_FIXES.has(f.ident));
@@ -260,6 +274,8 @@ export const useNavdataStore = create<NavdataState>((set, get) => ({
         tma,
         aerodromes,
         flightRoutes,
+        airspaces,
+        minimumAltitudes,
         coordinates,
         tmaFixes,
         approachFixes,

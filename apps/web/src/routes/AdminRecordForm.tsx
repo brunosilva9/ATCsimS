@@ -16,7 +16,16 @@ import type { IntegrityIssue } from '@brunosilva9/atcsims-core';
 import { db } from '../lib/firebase.js';
 import { useNavdataStore } from '../state/navdata.js';
 import type { CollectionSchema, FieldSchema, NestedArrayFieldSchema } from './AdminSchema.js';
-import { computeDocId, dmeProblems, fieldProblems, formatUpdatedAt, numberRows, prepareRecord, wrapNestedArrays } from './AdminSchema.js';
+import {
+  computeDocId,
+  dmeProblems,
+  fieldProblems,
+  formatUpdatedAt,
+  numberRows,
+  polygonProblems,
+  prepareRecord,
+  wrapNestedArrays,
+} from './AdminSchema.js';
 import { datasetFrom, datasetWithEdit, isIntegritySlot } from './AdminValidation.js';
 import shared from './shared.module.css';
 import styles from './AdminRecordForm.module.css';
@@ -163,7 +172,9 @@ function FieldEditor({
     }
 
     case 'nestedArray': {
-      const { itemFields, sequenceKey } = field as NestedArrayFieldSchema;
+      const { itemFields, sequenceKey, polygon } = field as NestedArrayFieldSchema;
+      // El orden importa en los tramos y en los vértices de un polígono.
+      const reorderable = sequenceKey !== undefined || polygon === true;
       const rows = Array.isArray(value) ? (value as Draft[]) : [];
       // Con `sequenceKey` el orden es el de las filas: cada cambio las vuelve a numerar.
       const commit = (next: Draft[]) => onChange(sequenceKey === undefined ? next : numberRows(next, sequenceKey));
@@ -209,7 +220,7 @@ function FieldEditor({
                       </td>
                     ))}
                     <td className={styles.rowActions}>
-                      {sequenceKey !== undefined ? (
+                      {reorderable ? (
                         <>
                           <button
                             type="button"
@@ -289,6 +300,7 @@ export function AdminRecordForm({ schema, initial, onClose }: AdminRecordFormPro
 
     const problems = [
       ...fieldProblems(schema.fields, clean),
+      ...polygonProblems(schema.fields, clean),
       ...(schema.collection === 'fixes' ? dmeProblems(clean, fixes) : []),
     ];
     if (problems.length > 0) {

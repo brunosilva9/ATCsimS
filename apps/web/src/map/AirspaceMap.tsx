@@ -23,10 +23,13 @@ import { useRoleStore } from '../state/role.js';
 import shared from '../routes/shared.module.css';
 import {
   aerodromeCollection,
+  airspaceCollection,
   airwayCollection,
   boundsOf,
   fixCollection,
   incompleteAirways,
+  minimumAltitudeCollection,
+  undrawableAreas,
   unplacedAerodromes,
   unplacedFixes,
 } from './features.js';
@@ -52,6 +55,9 @@ const INITIAL_LAYERS: LayerVisibility = {
   airwaysUpper: true,
   airwaysLower: true,
   airwayNetwork: 'all',
+  // Los sectores de altitud mínima cubren todo el TMA: se encienden cuando se buscan.
+  airspaces: true,
+  minimumAltitudes: false,
   fixes: true,
   labels: true,
   cities: true,
@@ -70,6 +76,8 @@ export function AirspaceMap() {
   const coordinates = useNavdataStore((s) => s.coordinates);
   const tmaFixList = useNavdataStore((s) => s.tmaFixes);
   const tma = useNavdataStore((s) => s.tma);
+  const airspaces = useNavdataStore((s) => s.airspaces);
+  const minimumAltitudes = useNavdataStore((s) => s.minimumAltitudes);
   const isAdmin = useRoleStore((s) => s.role === 'admin');
 
   const [palette, setPalette] = useState<MapPalette>(() => readPalette());
@@ -98,8 +106,10 @@ export function AirspaceMap() {
         tmaFixes
       ),
       airways: airwayCollection(airways, coordinates),
+      airspaces: airspaceCollection(airspaces),
+      minimumAltitudes: minimumAltitudeCollection(minimumAltitudes),
     };
-  }, [aerodromes, tmaAerodrome, fixes, tmaFixes, airways, coordinates, scope]);
+  }, [aerodromes, tmaAerodrome, fixes, tmaFixes, airways, coordinates, airspaces, minimumAltitudes, scope]);
   const style = useMemo(
     () => mapStyle(palette, data, visibility, selection, { urls, scope }),
     [palette, data, visibility, selection, urls, scope]
@@ -113,8 +123,10 @@ export function AirspaceMap() {
       fixes: unplacedFixes(fixes),
       aerodromes: unplacedAerodromes(aerodromes, tmaAerodrome),
       airways: incompleteAirways(airways, coordinates),
+      airspaces: undrawableAreas(airspaces),
+      minimumAltitudes: undrawableAreas(minimumAltitudes),
     }),
-    [fixes, aerodromes, tmaAerodrome, airways, coordinates]
+    [fixes, aerodromes, tmaAerodrome, airways, coordinates, airspaces, minimumAltitudes]
   );
   const unclassifiedAirways = useMemo(
     () => airways.filter((a) => airwayDesignator(a.ident) === null).map((a) => a.ident),
@@ -175,6 +187,8 @@ export function AirspaceMap() {
       if (hit === undefined || props === undefined) return setSelection(null);
       if (hit.layer.id === 'aerodromes') setSelection({ kind: 'aerodrome', id: String(props.icao) });
       else if (hit.layer.id === 'fixes') setSelection({ kind: 'fix', id: String(props.ident) });
+      else if (hit.layer.id === 'airspaces-fill') setSelection({ kind: 'airspace', id: String(props.id) });
+      else if (hit.layer.id === 'mva-fill') setSelection({ kind: 'minimumAltitude', id: String(props.id) });
       else setSelection({ kind: 'airway', id: String(props.ident) });
     });
 
@@ -232,7 +246,7 @@ export function AirspaceMap() {
           <p className={shared.eyebrow}>Mapa</p>
           <h2 className={shared.pageTitle}>Espacio aéreo de Chile</h2>
           <p className={shared.lead}>
-            Aeródromos, aerovías y fixes de la base, sobre su posición. Lo que no tiene coordenadas
+            Aeródromos, aerovías, fixes y espacios aéreos de la base, sobre su posición. Lo que no tiene coordenadas
             no se dibuja: queda en la lista de sin ubicar, con lo que le falta.
           </p>
         </div>
@@ -288,6 +302,7 @@ export function AirspaceMap() {
           }
           missing={missing}
           unclassifiedAirways={unclassifiedAirways}
+          loaded={{ airspaces: airspaces.length, minimumAltitudes: minimumAltitudes.length }}
           onSelect={setSelection}
           isAdmin={isAdmin}
         >

@@ -319,6 +319,51 @@ export interface Aerodrome {
   readonly positionSource?: PositionSource;
 }
 
+/** Vértice de un polígono, en grados decimales WGS84: sur y oeste negativos. */
+export interface LatLon {
+  readonly lat: number;
+  readonly lon: number;
+}
+
+/**
+ * Clase de espacio aéreo (N-23). FIR, TMA y CTR son los de AIP ENR 2.1 que planifica N-05; las
+ * áreas restringidas, peligrosas y prohibidas, las de ENR 5.1.
+ */
+export type AirspaceType = 'FIR' | 'TMA' | 'CTR' | 'RESTRICTED' | 'DANGER' | 'PROHIBITED';
+
+/**
+ * Un espacio aéreo con su polígono y sus límites verticales (N-23). Los límites van en pies sobre
+ * el nivel del mar; un nivel de vuelo, en sus pies (FL245 = 24 500).
+ */
+export interface Airspace {
+  /** Designador publicado: «SC-R27». */
+  readonly id: string;
+  readonly type: AirspaceType;
+  readonly name: string;
+  /** Vértices en orden, sin repetir el primero al final. */
+  readonly polygon: readonly LatLon[];
+  /** 0 es la superficie (GND). */
+  readonly lowerFt: number;
+  /** null a propósito: sin límite superior (UNL). */
+  readonly upperFt: number | null;
+  /** Sección y enmienda del AIP de donde sale. */
+  readonly source?: string;
+}
+
+/**
+ * Un sector de la carta de altitudes mínimas de vigilancia ATC (MRVAC) de SCEL (N-23): bajo su
+ * altitud, la alerta de altitud mínima (MSAW) del simulador radar avisa.
+ */
+export interface MinimumAltitudeSector {
+  /** Nombre del sector en la carta: «CHAPE». */
+  readonly id: string;
+  readonly altitudeFt: number;
+  /** Vértices en orden, sin repetir el primero al final. */
+  readonly polygon: readonly LatLon[];
+  /** La carta de la que sale, con su enmienda y fecha: cambia cuando se publica otra. */
+  readonly chart: string;
+}
+
 /**
  * La identidad fija de un indicativo comercial (operador y ruta), separada de `sampleFlights`,
  * que es solo el tipo de aeronave de ejemplo.

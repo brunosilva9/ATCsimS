@@ -14,8 +14,20 @@ import {
   fixGaps,
   hasPosition,
 } from '@brunosilva9/atcsims-core';
-import type { Aerodrome, Airway, AirwayNetwork, Coordinates, Fix, MissingData } from '@brunosilva9/atcsims-core';
-import type { Feature, FeatureCollection, LineString, Point, Position } from 'geojson';
+import type {
+  Aerodrome,
+  Airspace,
+  AirspaceType,
+  Airway,
+  AirwayNetwork,
+  Coordinates,
+  Fix,
+  LatLon,
+  MinimumAltitudeSector,
+  MissingData,
+} from '@brunosilva9/atcsims-core';
+import { openPolygon, polygonIssues } from '@brunosilva9/atcsims-core';
+import type { Feature, FeatureCollection, LineString, Point, Polygon, Position } from 'geojson';
 
 /** El código de plan de vuelo para un aeródromo sin OACI: no es un aeródromo y no se ubica. */
 export const NO_ICAO_CODE = 'ZZZZ';
@@ -119,9 +131,97 @@ export function airwayCollection(
   return { type: 'FeatureCollection', features };
 }
 
+export interface AirspaceProps {
+  readonly id: string;
+  readonly type: AirspaceType;
+  /** Designador y límites, como se rotula en el mapa: «SC-R27 GND–9000 ft». */
+  readonly label: string;
+}
+
+export interface MinimumAltitudeProps {
+  readonly id: string;
+  /** La altitud mínima, como se rotula: «7000 ft». */
+  readonly label: string;
+}
+
+/**
+ * 10000 → «10 000» y 9000 → «9000»: en español los miles se separan con un espacio, que no se
+ * confunde con un decimal, y solo desde las cinco cifras. Sin `toLocaleString`, que según el
+ * navegador separa también las de cuatro.
+ */
+export function feet(ft: number): string {
+  const digits = String(Math.round(Math.abs(ft)));
+  const grouped = digits.length > 4 ? digits.replace(/\B(?=(\d{3})+(?!\d))/g, '\u00a0') : digits;
+  return ft < 0 ? `−${grouped}` : grouped;
+}
+
+/** «GND–9000 ft», «2500 ft–UNL»: los límites de un espacio aéreo como se publican. */
+export function airspaceLimits(airspace: Pick<Airspace, 'lowerFt' | 'upperFt'>): string {
+  const lower = airspace.lowerFt === 0 ? 'GND' : `${feet(airspace.lowerFt)} ft`;
+  const upper = airspace.upperFt === null ? 'UNL' : `${feet(airspace.upperFt)} ft`;
+  return `${lower}–${upper}`;
+}
+
+/**
+ * El anillo cerrado de GeoJSON, o null si el polígono no se puede dibujar: uno que no pasa
+ * `polygonIssues` no se guarda desde /admin, pero pudo llegar a Firestore por otra vía.
+ */
+function ring(polygon: readonly LatLon[] | undefined): Position[] | null {
+  if (!Array.isArray(polygon) || polygonIssues(polygon).length > 0) return null;
+  const vertices = openPolygon(polygon).map(lonLat);
+  return [...vertices, vertices[0] as Position];
+}
+
+export function airspaceCollection(airspaces: readonly Airspace[]): FeatureCollection<Polygon, AirspaceProps> {
+  const features: Feature<Polygon, AirspaceProps>[] = [];
+  for (const a of airspaces) {
+    const coordinates = ring(a.polygon);
+    if (coordinates === null) continue;
+    features.push({
+      type: 'Feature',
+      geometry: { type: 'Polygon', coordinates: [coordinates] },
+      properties: { id: a.id, type: a.type, label: `${a.id}\n${airspaceLimits(a)}` },
+    });
+  }
+  return { type: 'FeatureCollection', features };
+}
+
+export function minimumAltitudeCollection(
+  sectors: readonly MinimumAltitudeSector[]
+): FeatureCollection<Polygon, MinimumAltitudeProps> {
+  const features: Feature<Polygon, MinimumAltitudeProps>[] = [];
+  for (const s of sectors) {
+    const coordinates = ring(s.polygon);
+    if (coordinates === null) continue;
+    features.push({
+      type: 'Feature',
+      geometry: { type: 'Polygon', coordinates: [coordinates] },
+      properties: { id: s.id, label: `${feet(s.altitudeFt)} ft` },
+    });
+  }
+  return { type: 'FeatureCollection', features };
+}
+
 export interface Unplaced {
   readonly id: string;
   readonly gaps: readonly MissingData[];
+}
+
+/**
+ * Espacios aéreos y sectores que el mapa no puede dibujar por su polígono: no se guardan así desde
+ * /admin, pero pudieron llegar a Firestore por otra vía, y no se ocultan sin decirlo.
+ */
+export function undrawableAreas(areas: readonly { readonly id: string; readonly polygon?: readonly LatLon[] }[]): readonly Unplaced[] {
+  return areas
+    .map((a) => ({
+      id: a.id,
+      gaps: (Array.isArray(a.polygon) ? polygonIssues(a.polygon) : ['no tiene vértices']).map((label) => ({
+        field: 'polygon',
+        label: `polígono: ${label}`,
+      })),
+    }))
+    .filter((a) => a.gaps.length > 0)
+    .sort((a, b) => a.id.localeCompare(b.id));
 }
 
 /** Fixes que no están en el mapa por falta de posición. Un punto de altitud no la necesita. */

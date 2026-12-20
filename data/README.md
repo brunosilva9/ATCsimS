@@ -228,6 +228,24 @@ En `radars`, la velocidad de giro se llamaba `rpn` (error de transcripción) y a
 app renombra el campo al leer, así que cada documento queda migrado la primera vez que se guarda
 desde `/admin`; el simulador radar lee los dos nombres.
 
+**Espacios aéreos y altitudes mínimas (N-23).** Dos colecciones que existen solo en Firestore: no
+tienen archivo en `data/` ni bloque en `tools/upload-firestore.js`, porque no salen de ninguna
+planilla y un espejo completo borraría lo cargado desde `/admin`. Se cargan desde `/admin`; la
+carga inicial de la carta MRVAC espera la decisión pendiente de N-23. Los tipos están en `core`
+(`Airspace`, `MinimumAltitudeSector`), y el Mapa y el simulador radar los leen.
+
+| Colección | ID del documento | Campos |
+|---|---|---|
+| `airspaces` | `id`, el designador publicado (`SC-R27`) | `type` (`FIR`, `TMA`, `CTR`, `RESTRICTED`, `DANGER`, `PROHIBITED`), `name`, `polygon`, `lowerFt` (0 = GND), `upperFt` (`null` = UNL) y `source` opcional (sección y enmienda del AIP) |
+| `minimumAltitudes` | `id`, el nombre del sector en la carta (`CHAPE`) | `altitudeFt`, `polygon` y `chart` (la carta con su enmienda y fecha) |
+
+`polygon` es la lista de vértices `{ lat, lon }` en grados decimales WGS84, en orden y sin repetir
+el primero al final: Firestore no admite un arreglo dentro de otro, así que no se guarda como el
+anillo de GeoJSON. Los límites y las altitudes van en pies; un nivel de vuelo, en sus pies (FL245 =
+24500). `/admin` no guarda un polígono con menos de tres vértices, con dos vértices seguidos en el
+mismo punto o con lados que se cruzan (`polygonIssues` en `core`), y quita el último vértice si
+repite el primero.
+
 ## Quién puede editar: la colección `users`
 
 Desde que `/admin` permite escribir, ya no alcanza con "solo lectura pública" — hace falta saber
@@ -246,9 +264,9 @@ mismo proyecto y guarda sus propias colecciones, todas con prefijo `radar`: `rad
 base de navegación ni se cargan con ella; sus reglas están en el mismo `firestore.rules`, y el
 radar las prueba contra el emulador cargando ese archivo.
 
-`firestore.rules` también trae la regla de tres colecciones de la base que todavía no existen,
-para no tener que publicar reglas cuando se creen: `airspaces` (N-05), `minimumAltitudes` (N-23) y
-`routingRules` (N-02). Al crearlas se sigue igual la skill `nueva-coleccion`.
+`firestore.rules` también trae la regla de `routingRules` (N-02), que todavía no existe, para no
+tener que publicar reglas cuando se cree. Al crearla se sigue igual la skill `nueva-coleccion`.
+`airspaces` y `minimumAltitudes` ya existen (N-23, más arriba).
 
 `admin` también lee y escribe los comentarios del backlog (colección `backlogComments`, vista
 `/backlog`): `{ itemId, kind?, text, authorUid, authorEmail, createdAt, updatedAt }`, con fechas en

@@ -5,7 +5,7 @@
 
 import type { AirwayNetwork } from '@brunosilva9/atcsims-core';
 import type { ExpressionSpecification, LayerSpecification, SourceSpecification, StyleSpecification } from 'maplibre-gl';
-import type { FeatureCollection, LineString, Point } from 'geojson';
+import type { FeatureCollection, LineString, Point, Polygon } from 'geojson';
 
 import {
   RELIEF_BOUNDS,
@@ -15,7 +15,7 @@ import {
   RELIEF_TILES,
 } from './basemap.js';
 import type { BaseUrls, MapScope } from './basemap.js';
-import type { AerodromeProps, AirwayProps, FixProps } from './features.js';
+import type { AerodromeProps, AirspaceProps, AirwayProps, FixProps, MinimumAltitudeProps } from './features.js';
 
 /**
  * Las tipografías de los rótulos vienen de OpenFreeMap: se bajan una vez por juego de caracteres
@@ -41,6 +41,9 @@ export interface MapPalette {
   readonly boundary: string;
   readonly airwayUpper: string;
   readonly airwayLower: string;
+  readonly airspace: string;
+  readonly restricted: string;
+  readonly mva: string;
   readonly text: string;
   readonly textMuted: string;
   readonly accent: string;
@@ -61,6 +64,9 @@ export function readPalette(root: HTMLElement = document.documentElement): MapPa
     boundary: token('--map-boundary'),
     airwayUpper: token('--map-airway-upper'),
     airwayLower: token('--map-airway-lower'),
+    airspace: token('--map-airspace'),
+    restricted: token('--map-restricted'),
+    mva: token('--map-mva'),
     text: token('--text'),
     textMuted: token('--text-muted'),
     accent: token('--accent'),
@@ -75,6 +81,8 @@ export interface MapData {
   readonly aerodromes: FeatureCollection<Point, AerodromeProps>;
   readonly fixes: FeatureCollection<Point, FixProps>;
   readonly airways: FeatureCollection<LineString, AirwayProps>;
+  readonly airspaces: FeatureCollection<Polygon, AirspaceProps>;
+  readonly minimumAltitudes: FeatureCollection<Polygon, MinimumAltitudeProps>;
 }
 
 /** Red de aerovías que se dibuja: todas, o solo la regional (internacional) o la nacional. */
@@ -85,6 +93,10 @@ export interface LayerVisibility {
   readonly airwaysUpper: boolean;
   readonly airwaysLower: boolean;
   readonly airwayNetwork: AirwayNetworkFilter;
+  /** Áreas restringidas, peligrosas y prohibidas, y FIR, TMA y CTR (N-23). */
+  readonly airspaces: boolean;
+  /** Sectores de altitud mínima de vigilancia, MRVAC (N-23). */
+  readonly minimumAltitudes: boolean;
   readonly fixes: boolean;
   readonly labels: boolean;
   readonly cities: boolean;
@@ -139,10 +151,21 @@ export interface MapBase {
 export type Selection =
   | { readonly kind: 'aerodrome'; readonly id: string }
   | { readonly kind: 'fix'; readonly id: string }
-  | { readonly kind: 'airway'; readonly id: string };
+  | { readonly kind: 'airway'; readonly id: string }
+  | { readonly kind: 'airspace'; readonly id: string }
+  | { readonly kind: 'minimumAltitude'; readonly id: string };
 
-/** Capas que responden al clic, de la más chica a la más grande: gana la que está encima. */
-export const INTERACTIVE_LAYERS = ['fixes', 'aerodromes', 'airways-hit'] as const;
+/**
+ * Capas que responden al clic, de la más chica a la más grande: gana la que está encima. Un área
+ * se elige al hacer clic dentro de ella, donde no haya otra cosa.
+ */
+export const INTERACTIVE_LAYERS = ['fixes', 'aerodromes', 'airways-hit', 'airspaces-fill', 'mva-fill'] as const;
+
+/** Zoom desde el que se rotulan los espacios aéreos y los sectores de altitud mínima. */
+export const AREA_LABEL_MIN_ZOOM = 7;
+
+/** Las áreas restringidas, peligrosas y prohibidas, que se dibujan en magenta. */
+const RESTRICTED_TYPES = ['RESTRICTED', 'DANGER', 'PROHIBITED'];
 
 const show = (on: boolean) => (on ? 'visible' : 'none') as 'visible' | 'none';
 
@@ -316,6 +339,68 @@ export function mapStyle(
   const layers: LayerSpecification[] = [
     ...baseLayers(palette, visibility, base.scope),
 
+    // Sectores de altitud mínima (N-23), debajo de todo lo aeronáutico: son referencia de fondo.
+    {
+      id: 'mva-fill',
+      type: 'fill',
+      source: 'minimumAltitudes',
+      layout: { visibility: show(visibility.minimumAltitudes) },
+      paint: { 'fill-color': palette.mva, 'fill-opacity': 0.04 },
+    },
+    {
+      id: 'mva-line',
+      type: 'line',
+      source: 'minimumAltitudes',
+      layout: { visibility: show(visibility.minimumAltitudes) },
+      paint: { 'line-color': palette.mva, 'line-width': 1, 'line-opacity': 0.8 },
+    },
+    {
+      id: 'mva-selected',
+      type: 'line',
+      source: 'minimumAltitudes',
+      filter: ['==', ['get', 'id'], selection?.kind === 'minimumAltitude' ? selectedId : ''],
+      layout: { visibility: show(visibility.minimumAltitudes) },
+      paint: { 'line-color': palette.accent, 'line-width': 3, 'line-opacity': 0.7 },
+    },
+    // Espacios aéreos (N-23): magenta las áreas de ENR 5.1, con trazo cortado la peligrosa.
+    {
+      id: 'airspaces-fill',
+      type: 'fill',
+      source: 'airspaces',
+      layout: { visibility: show(visibility.airspaces) },
+      paint: {
+        'fill-color': ['case', ['in', ['get', 'type'], ['literal', RESTRICTED_TYPES]], palette.restricted, palette.airspace],
+        'fill-opacity': 0.08,
+      },
+    },
+    {
+      id: 'airspaces-line',
+      type: 'line',
+      source: 'airspaces',
+      filter: ['!=', ['get', 'type'], 'DANGER'],
+      layout: { visibility: show(visibility.airspaces) },
+      paint: {
+        'line-color': ['case', ['in', ['get', 'type'], ['literal', RESTRICTED_TYPES]], palette.restricted, palette.airspace],
+        'line-width': ['match', ['get', 'type'], 'PROHIBITED', 2.2, 1.4],
+      },
+    },
+    {
+      id: 'airspaces-danger',
+      type: 'line',
+      source: 'airspaces',
+      filter: ['==', ['get', 'type'], 'DANGER'],
+      layout: { visibility: show(visibility.airspaces) },
+      paint: { 'line-color': palette.restricted, 'line-width': 1.4, 'line-dasharray': [4, 2] },
+    },
+    {
+      id: 'airspaces-selected',
+      type: 'line',
+      source: 'airspaces',
+      filter: ['==', ['get', 'id'], selection?.kind === 'airspace' ? selectedId : ''],
+      layout: { visibility: show(visibility.airspaces) },
+      paint: { 'line-color': palette.accent, 'line-width': 3.5, 'line-opacity': 0.7 },
+    },
+
     // Aerovías: superior e inferior por color; «ambas» alterna los dos con un trazo discontinuo.
     {
       id: 'airways-lower',
@@ -375,6 +460,41 @@ export function mapStyle(
       },
       paint: {
         'text-color': ['match', ['get', 'levels'], 'lower', palette.airwayLower, palette.airwayUpper],
+        'text-halo-color': palette.land,
+        'text-halo-width': 1.5,
+      },
+    },
+
+    {
+      id: 'mva-label',
+      type: 'symbol',
+      // En la vista de Chile los rótulos taparían las áreas, que ahí son pequeñas.
+      minzoom: AREA_LABEL_MIN_ZOOM,
+      source: 'minimumAltitudes',
+      layout: {
+        visibility: labels(visibility.minimumAltitudes),
+        'text-field': ['get', 'label'],
+        'text-font': FONT,
+        'text-size': 10,
+        'text-optional': true,
+      },
+      paint: { 'text-color': palette.mva, 'text-halo-color': palette.land, 'text-halo-width': 1.5 },
+    },
+    {
+      id: 'airspaces-label',
+      type: 'symbol',
+      // En la vista de Chile los rótulos taparían las áreas, que ahí son pequeñas.
+      minzoom: AREA_LABEL_MIN_ZOOM,
+      source: 'airspaces',
+      layout: {
+        visibility: labels(visibility.airspaces),
+        'text-field': ['get', 'label'],
+        'text-font': FONT_BOLD,
+        'text-size': 10,
+        'text-optional': true,
+      },
+      paint: {
+        'text-color': ['case', ['in', ['get', 'type'], ['literal', RESTRICTED_TYPES]], palette.restricted, palette.airspace],
         'text-halo-color': palette.land,
         'text-halo-width': 1.5,
       },
@@ -472,6 +592,8 @@ export function mapStyle(
       aerodromes: { type: 'geojson', data: data.aerodromes },
       fixes: { type: 'geojson', data: data.fixes },
       airways: { type: 'geojson', data: data.airways },
+      airspaces: { type: 'geojson', data: data.airspaces },
+      minimumAltitudes: { type: 'geojson', data: data.minimumAltitudes },
     },
     layers,
   };

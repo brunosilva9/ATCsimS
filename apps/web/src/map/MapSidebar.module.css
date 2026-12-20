@@ -186,6 +186,24 @@
   stroke-dasharray: 4 4;
 }
 
+.restricted,
+.mva {
+  fill: none;
+  stroke-width: 1.5;
+}
+
+.restricted {
+  stroke: var(--map-restricted);
+}
+
+.mva {
+  stroke: var(--map-mva);
+}
+
+.dashed {
+  stroke-dasharray: 4 2;
+}
+
 .fixTma,
 .fixEnr,
 .aerodrome,

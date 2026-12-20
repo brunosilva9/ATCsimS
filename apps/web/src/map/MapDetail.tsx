@@ -4,13 +4,13 @@
  * elige desde la lista de sin ubicar.
  */
 
-import { aerodromeGaps, airwayDesignator, airwaySequences, fixGaps, hasPosition } from '@brunosilva9/atcsims-core';
-import type { AirwayNavigation, AirwayNetwork, MissingData } from '@brunosilva9/atcsims-core';
+import { aerodromeGaps, airwayDesignator, airwaySequences, fixGaps, hasPosition, polygonIssues } from '@brunosilva9/atcsims-core';
+import type { AirspaceType, AirwayNavigation, AirwayNetwork, LatLon, MissingData } from '@brunosilva9/atcsims-core';
 import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 
 import { useNavdataStore } from '../state/navdata.js';
-import { adminPath } from './features.js';
+import { adminPath, airspaceLimits, feet } from './features.js';
 import type { Selection } from './style.js';
 import styles from './MapDetail.module.css';
 
@@ -35,6 +35,25 @@ const LEVELS: Record<string, string> = { upper: 'Superior', lower: 'Inferior', b
 const NETWORKS: Record<AirwayNetwork, string> = { regional: 'Internacional (regional OACI)', national: 'Nacional' };
 const NAVIGATION: Record<AirwayNavigation, string> = { rnav: 'RNAV', conventional: 'Convencional' };
 
+const AIRSPACE_TYPES: Record<AirspaceType, string> = {
+  FIR: 'FIR',
+  TMA: 'TMA',
+  CTR: 'CTR',
+  RESTRICTED: 'Área restringida',
+  DANGER: 'Área peligrosa',
+  PROHIBITED: 'Área prohibida',
+};
+
+/** Lo que impide dibujar un polígono, como dato faltante de la ficha. */
+const polygonGaps = (polygon: readonly LatLon[] | undefined): MissingData[] =>
+  (Array.isArray(polygon) ? polygonIssues(polygon) : ['no tiene vértices']).map((label) => ({
+    field: 'polygon',
+    label: `polígono: ${label}`,
+  }));
+
+const vertexCount = (polygon: readonly LatLon[] | undefined) =>
+  Array.isArray(polygon) ? `${polygon.length}` : null;
+
 const coords = (lat: number | null | undefined, lon: number | null | undefined) =>
   typeof lat === 'number' && typeof lon === 'number' ? `${lat.toFixed(4)}, ${lon.toFixed(4)}` : null;
 
@@ -50,9 +69,52 @@ export function MapDetail({ selection, onSelect, isAdmin }: MapDetailProps) {
   const aerodromes = useNavdataStore((s) => s.aerodromes);
   const coordinates = useNavdataStore((s) => s.coordinates);
   const tma = useNavdataStore((s) => s.tma);
+  const airspaces = useNavdataStore((s) => s.airspaces);
+  const minimumAltitudes = useNavdataStore((s) => s.minimumAltitudes);
 
   if (selection === null) {
-    return <p className={styles.empty}>Al seleccionar un aeródromo, un fix o una aerovía se muestra su ficha.</p>;
+    return (
+      <p className={styles.empty}>
+        Al seleccionar un aeródromo, un fix, una aerovía o un espacio aéreo se muestra su ficha.
+      </p>
+    );
+  }
+
+  if (selection.kind === 'airspace') {
+    const a = airspaces.find((x) => x.id === selection.id);
+    if (a === undefined) return <Gone id={selection.id} />;
+    return (
+      <Card
+        id={a.id}
+        name={a.name}
+        rows={[
+          ['Tipo', AIRSPACE_TYPES[a.type] ?? a.type],
+          ['Límites', airspaceLimits(a)],
+          ['Vértices', vertexCount(a.polygon)],
+          ['Fuente', a.source ?? null],
+        ]}
+        gaps={polygonGaps(a.polygon)}
+        edit={isAdmin ? adminPath('airspaces', a.id) : null}
+      />
+    );
+  }
+
+  if (selection.kind === 'minimumAltitude') {
+    const m = minimumAltitudes.find((x) => x.id === selection.id);
+    if (m === undefined) return <Gone id={selection.id} />;
+    return (
+      <Card
+        id={m.id}
+        name="Altitud mínima de vigilancia"
+        rows={[
+          ['Altitud mínima', `${feet(m.altitudeFt)} ft`],
+          ['Vértices', vertexCount(m.polygon)],
+          ['Carta', m.chart],
+        ]}
+        gaps={polygonGaps(m.polygon)}
+        edit={isAdmin ? adminPath('minimumAltitudes', m.id) : null}
+      />
+    );
   }
 
   if (selection.kind === 'aerodrome') {

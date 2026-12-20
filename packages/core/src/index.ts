@@ -15,5 +15,6 @@ export * from './integrity.js';
 export * from './completeness.js';
 export * from './telephony.js';
 export * from './airwayDesignator.js';
+export * from './polygon.js';
 export * from './share.js';
 export * from './scenarioBuild.js';

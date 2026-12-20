@@ -44,9 +44,9 @@ service cloud.firestore {
     match /tma/{doc} { allow read: if request.auth != null; allow write: if isAdmin(); }
     match /aerodromes/{doc} { allow read: if request.auth != null; allow write: if isAdmin(); }
     match /flightRoutes/{doc} { allow read: if request.auth != null; allow write: if isAdmin(); }
-    // Planificadas, con la regla adelantada para no volver a publicar cuando existan: espacios
-    // aéreos (N-05, que N-23 amplía con áreas restringidas y M-14 con sectores), altitudes
-    // mínimas de vigilancia (N-23) y reglas de enrutamiento por origen y destino (N-02).
+    // Espacios aéreos y altitudes mínimas de vigilancia (N-23; M-14 sumará los sectores de
+    // control). La de reglas de enrutamiento por origen y destino (N-02) está adelantada, para no
+    // volver a publicar cuando exista.
     match /airspaces/{doc} { allow read: if request.auth != null; allow write: if isAdmin(); }
     match /minimumAltitudes/{doc} { allow read: if request.auth != null; allow write: if isAdmin(); }
     match /routingRules/{doc} { allow read: if request.auth != null; allow write: if isAdmin(); }

@@ -7,7 +7,7 @@ import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 
 import type { MapScope } from './basemap.js';
-import { adminPath } from './features.js';
+import { adminPath, feet } from './features.js';
 import type { IncompleteAirway, Unplaced } from './features.js';
 import { ELEVATION_BANDS_FT, lowerAirwaysWaitForZoom } from './style.js';
 import type { AirwayNetworkFilter, LayerToggle, LayerVisibility, Selection } from './style.js';
@@ -17,6 +17,9 @@ export interface MapMissing {
   readonly fixes: readonly Unplaced[];
   readonly aerodromes: readonly Unplaced[];
   readonly airways: readonly IncompleteAirway[];
+  /** Espacios aéreos y sectores de altitud mínima cuyo polígono no se puede dibujar. */
+  readonly airspaces: readonly Unplaced[];
+  readonly minimumAltitudes: readonly Unplaced[];
 }
 
 export interface MapSidebarProps {
@@ -30,6 +33,8 @@ export interface MapSidebarProps {
   readonly missing: MapMissing;
   /** Aerovías cuya sigla no sigue el Anexo 11: el filtro de red no las oculta. */
   readonly unclassifiedAirways: readonly string[];
+  /** Cuántos registros hay de cada capa que puede estar vacía en la base (N-23). */
+  readonly loaded: { readonly airspaces: number; readonly minimumAltitudes: number };
   readonly onSelect: (selection: Selection) => void;
   readonly isAdmin: boolean;
   readonly children: ReactNode;
@@ -38,7 +43,15 @@ export interface MapSidebarProps {
 const LAYER_LABELS: readonly [LayerToggle, string][] = [
   ['aerodromes', 'Aeródromos'],
   ['fixes', 'Fixes'],
+  ['airspaces', 'Espacios aéreos'],
+  ['minimumAltitudes', 'Altitudes mínimas'],
   ['labels', 'Nombres'],
+];
+
+/** Lo que dice el panel cuando una capa encendida no tiene nada cargado todavía. */
+const EMPTY_LAYERS: readonly ['airspaces' | 'minimumAltitudes', string][] = [
+  ['airspaces', 'No hay espacios aéreos cargados: se cargan en Administración › Espacios aéreos.'],
+  ['minimumAltitudes', 'No hay sectores de altitud mínima cargados: se cargan en Administración › Altitudes mínimas.'],
 ];
 
 const AIRWAY_LABELS: readonly [LayerToggle, string][] = [
@@ -64,9 +77,6 @@ const SCOPES: readonly [MapScope, string][] = [
   ['mundo', 'Mundo'],
 ];
 
-/** 10000 → «10 000»: el espacio separa los miles en español y no se confunde con un decimal. */
-const feet = (ft: number) => ft.toLocaleString('es-CL').replace(/\./g, '\u00a0');
-
 /** «2000 – 5000 ft» … «Sobre 20 000 ft», una por banda; bajo 2000 ft no hay color. */
 const ELEVATION_LEGEND = ELEVATION_BANDS_FT.map((ft, i) => {
   const next = ELEVATION_BANDS_FT[i + 1];
@@ -74,7 +84,7 @@ const ELEVATION_LEGEND = ELEVATION_BANDS_FT.map((ft, i) => {
 });
 
 export function MapSidebar(props: MapSidebarProps) {
-  const { visibility, onVisibility, scope, onScope, onChile, onTma, missing, unclassifiedAirways, onSelect, isAdmin, children } =
+  const { visibility, onVisibility, scope, onScope, onChile, onTma, missing, unclassifiedAirways, loaded, onSelect, isAdmin, children } =
     props;
   const airwaysOn = visibility.airwaysUpper || visibility.airwaysLower;
   const toggles = (labels: readonly [LayerToggle, string][]) => (
@@ -132,6 +142,11 @@ export function MapSidebar(props: MapSidebarProps) {
       <section className={styles.block}>
         <h3 className={styles.title}>Capas</h3>
         {toggles(LAYER_LABELS)}
+        {EMPTY_LAYERS.filter(([key]) => visibility[key] && loaded[key] === 0).map(([key, text]) => (
+          <p key={key} className={styles.hint}>
+            {text}
+          </p>
+        ))}
       </section>
 
       <section className={styles.block}>
@@ -213,6 +228,24 @@ export function MapSidebar(props: MapSidebarProps) {
           onPick={(id) => onSelect({ kind: 'aerodrome', id })}
           isAdmin={isAdmin}
         />
+        {missing.airspaces.length > 0 ? (
+          <UnplacedList
+            title="Espacios aéreos sin dibujar"
+            items={missing.airspaces}
+            collection="airspaces"
+            onPick={(id) => onSelect({ kind: 'airspace', id })}
+            isAdmin={isAdmin}
+          />
+        ) : null}
+        {missing.minimumAltitudes.length > 0 ? (
+          <UnplacedList
+            title="Sectores sin dibujar"
+            items={missing.minimumAltitudes}
+            collection="minimumAltitudes"
+            onPick={(id) => onSelect({ kind: 'minimumAltitude', id })}
+            isAdmin={isAdmin}
+          />
+        ) : null}
         <details className={styles.details}>
           <summary>
             Aerovías cortadas <span className={styles.count}>{missing.airways.length}</span>
@@ -252,6 +285,24 @@ export function MapSidebar(props: MapSidebarProps) {
               <line x1="0" y1="4" x2="24" y2="4" className={styles.both} />
             </svg>
             Superior e inferior
+          </li>
+          <li>
+            <svg viewBox="0 0 24 14" className={styles.swatch} aria-hidden="true">
+              <rect x="3" y="2.5" width="18" height="9" className={styles.restricted} />
+            </svg>
+            Área restringida o prohibida
+          </li>
+          <li>
+            <svg viewBox="0 0 24 14" className={styles.swatch} aria-hidden="true">
+              <rect x="3" y="2.5" width="18" height="9" className={`${styles.restricted} ${styles.dashed}`} />
+            </svg>
+            Área peligrosa
+          </li>
+          <li>
+            <svg viewBox="0 0 24 14" className={styles.swatch} aria-hidden="true">
+              <rect x="3" y="2.5" width="18" height="9" className={styles.mva} />
+            </svg>
+            Sector de altitud mínima
           </li>
           <li>
             <svg viewBox="0 0 24 14" className={styles.swatch} aria-hidden="true">

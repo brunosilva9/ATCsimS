@@ -559,8 +559,10 @@ N-14), cuyas reglas de Firestore viven en este repositorio.
 - `node tools/backlog-comments.js general` muestra las entradas con su tipo.
 
 **Avance.** El 11 de diciembre de 2026 quedaron hechos los cinco puntos del alcance: pruebas de la
-app y del emulador en verde. Falta que el usuario publique `firestore.rules` en Consola Firebase ›
-Firestore › Reglas y que el ATC deje las primeras entradas.
+app y del emulador en verde. El 20 de diciembre las reglas activas coincidían con
+`firestore.rules` (skill `firestore-auditoria`), así que ya están publicadas. Ese día el ATC tenía
+comentarios en ítems de este backlog y una sugerencia en la sección general del radar, pero
+ninguna entrada en la de ATCsimS: falta el primer criterio de aceptación.
 
 ### N-23 (M-12) · Altitudes mínimas de vigilancia y áreas restringidas
 
@@ -612,6 +614,19 @@ control, que también eran parte de M-12, quedan en M-14.
 - Cómo se representan los 6 valores sin nombre y el límite exterior de la carta, que en
   radarsimchile no tiene valor numérico (FL100–FL070).
 - Si las áreas de ENR 5.1 son solo las del TMA Santiago o las de todo Chile, como el mapa.
+
+**Avance.** El 20 de diciembre de 2026 quedaron hechos los puntos 1, 2, 3, 5 y 6:
+
+- en `core`, los tipos `Airspace` y `MinimumAltitudeSector` y la validación del polígono
+  (`polygonIssues`);
+- en `/admin`, las dos colecciones, con los vértices en una tabla que se reordena y que no guarda
+  un polígono inválido;
+- su lectura en la aplicación y las capas «Espacios aéreos» y «Altitudes mínimas» del Mapa, con su
+  ficha y rotuladas desde el zoom 7. Un polígono que no se puede dibujar se lista en «Sin ubicar».
+
+Las dos colecciones no tienen archivo en `data/` ni bloque en `tools/upload-firestore.js`
+(data/README.md). Falta el punto 4, la carga inicial, que espera las decisiones pendientes, y
+después la verificación del ATC contra la carta.
 
 ---
 
