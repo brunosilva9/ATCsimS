@@ -102,6 +102,95 @@
   line-height: 1.35;
 }
 
+.entryMeta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/*
+ * La etiqueta de quien mueve el item. ATC en ambar, como lo que espera un dato: es lo que el ATC
+ * viene a buscar. Dev, neutra.
+ */
+.ownerAtc,
+.ownerDev {
+  padding: 0 6px;
+  font-family: var(--font-ui);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  line-height: 16px;
+  text-transform: uppercase;
+  border-radius: 999px;
+  border: 1px solid transparent;
+}
+
+.ownerAtc {
+  color: var(--warn);
+  background: var(--warn-soft);
+  border-color: var(--warn);
+}
+
+.ownerDev {
+  color: var(--text-muted);
+  border-color: var(--border-strong);
+}
+
+.ownerHint {
+  margin: 0;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+.filter {
+  display: flex;
+  gap: 0;
+  width: fit-content;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+
+.filterOption,
+.filterOn {
+  padding: 4px 12px;
+  font: inherit;
+  font-size: 13px;
+  color: var(--text);
+  background: var(--surface);
+  border: 0;
+  cursor: pointer;
+}
+
+.filterOption + .filterOption,
+.filterOption + .filterOn,
+.filterOn + .filterOption {
+  border-left: 1px solid var(--border-strong);
+}
+
+.filterOption:hover {
+  background: var(--surface-sunken);
+}
+
+.filterOn {
+  font-weight: 600;
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+
+/* Pegado al filtro que explica: el indice separa sus grupos con 16 px. */
+.filterHint {
+  margin: -8px 0 0;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.groupEmpty {
+  margin: 0;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
 .entryCount {
   min-width: 20px;
   padding: 0 6px;

@@ -15,6 +15,11 @@ description: Gestionar docs/BACKLOG.md de ATCsimS. Usar para agregar un ítem nu
   historial con `git log --all --oneline | grep -E "N-[0-9]+|M-[0-9]+"`.
 - Tono profesional e impersonal, con independencia del tono de la conversación.
 - Un ítem Maybe no se implementa sin una decisión explícita del usuario que lo pase a Next.
+- Todo ítem, de Next o de Maybe, lleva como primera línea su etiqueta: `**Etiqueta.** ATC` si
+  espera una decisión o un dato del ATC (aunque también tenga desarrollo), `**Etiqueta.** Dev` si
+  lo que falta es solo desarrollo. `/backlog` la muestra y filtra por ella, y una prueba de
+  `apps/web` falla si un ítem no la tiene. Se actualiza cuando cambia lo que falta: al resolverse
+  la última decisión del ATC, el ítem pasa a Dev.
 
 ## Agregar un ítem
 
@@ -22,6 +27,8 @@ description: Gestionar docs/BACKLOG.md de ATCsimS. Usar para agregar un ítem nu
 
 ```markdown
 ### N-xx · Título breve en sustantivo
+
+**Etiqueta.** ATC o Dev
 
 **Contexto.** El problema actual y por qué importa, con datos concretos (archivos, cantidades).
 
@@ -40,7 +47,7 @@ description: Gestionar docs/BACKLOG.md de ATCsimS. Usar para agregar un ítem nu
 **Depende de.** N-yy, si aplica.
 ```
 
-**Maybe**: título, el problema y el valor esperado en dos o tres líneas.
+**Maybe**: título, etiqueta, y el problema y el valor esperado en dos o tres líneas.
 
 Antes de escribir el contexto, verificar los datos en el código o en la base; no describir el
 estado actual de memoria.
@@ -49,7 +56,8 @@ estado actual de memoria.
 
 Solo con una decisión explícita del usuario. El ítem recibe el siguiente `N-xx` y conserva el
 anterior entre paréntesis (`N-05 (M-01)`). Se completa con la plantilla de Next y se elimina de
-Maybe.
+Maybe. Los comentarios dejados con el identificador anterior siguen al ítem: `/backlog` y
+`node tools/backlog-comments.js N-xx` los muestran en el nuevo.
 
 ## Trabajar un ítem
 

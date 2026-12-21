@@ -17,11 +17,15 @@ import backlogSource from '../../../../docs/BACKLOG.md?raw';
 import {
   FEEDBACK_ITEM,
   LEVEL_LABEL,
+  OWNER_HINT,
+  OWNER_LABEL,
+  formerIdMap,
   groupComments,
   parseBacklog,
   renderBacklogMarkdown,
   type BacklogComment,
   type BacklogItem,
+  type BacklogOwner,
 } from '../lib/backlog.js';
 import { listComments } from '../lib/backlogComments.js';
 import { useAuthStore } from '../state/auth.js';
@@ -35,11 +39,30 @@ type CommentsState =
   | { readonly status: 'error'; readonly message: string };
 
 const ITEMS: readonly BacklogItem[] = parseBacklog(backlogSource);
+const FORMER_IDS = formerIdMap(ITEMS);
+
+/** El filtro del indice: todos los items o solo los de una etiqueta. */
+type OwnerFilter = 'all' | BacklogOwner;
+
+const OWNER_FILTERS: readonly { value: OwnerFilter; label: string }[] = [
+  { value: 'all', label: 'Todos' },
+  { value: 'atc', label: 'ATC' },
+  { value: 'dev', label: 'Dev' },
+];
+
+function OwnerTag({ owner }: { owner: BacklogOwner }) {
+  return (
+    <span className={owner === 'atc' ? styles.ownerAtc : styles.ownerDev} title={OWNER_HINT[owner]}>
+      {OWNER_LABEL[owner]}
+    </span>
+  );
+}
 
 export function Backlog() {
   const user = useAuthStore((s) => s.user);
   const [params, setParams] = useSearchParams();
   const [comments, setComments] = useState<CommentsState>({ status: 'loading' });
+  const [ownerFilter, setOwnerFilter] = useState<OwnerFilter>('all');
 
   const load = useCallback(async () => {
     try {
@@ -57,19 +80,22 @@ export function Backlog() {
     () =>
       groupComments(
         comments.status === 'ready' ? comments.list : [],
-        ITEMS.map((i) => i.id)
+        ITEMS.map((i) => i.id),
+        FORMER_IDS
       ),
     [comments]
   );
 
-  const selectedId = params.get('item') ?? FEEDBACK_ITEM;
+  // Un enlace con el identificador anterior (`?item=M-02`) lleva al item ya promovido.
+  const requestedId = params.get('item') ?? FEEDBACK_ITEM;
+  const selectedId = FORMER_IDS.get(requestedId) ?? requestedId;
   const feedbackSelected = selectedId === FEEDBACK_ITEM;
   const item = ITEMS.find((i) => i.id === selectedId) ?? null;
   const html = useMemo(() => (item === null ? '' : renderBacklogMarkdown(item.body)), [item]);
 
   const select = (id: string) => setParams({ item: id }, { replace: true });
 
-  const entry = (id: string, title: string | null) => {
+  const entry = (id: string, title: string | null, owner: BacklogOwner | null = null) => {
     const count = (grouped.byItem.get(id) ?? grouped.closed.get(id) ?? []).length;
     return (
       <li key={id}>
@@ -81,15 +107,20 @@ export function Backlog() {
         >
           <span className={styles.entryId}>{id}</span>
           <span className={styles.entryTitle}>{title ?? 'Ítem cerrado'}</span>
-          {count > 0 ? (
-            <span className={styles.entryCount} aria-label={`${count} comentarios`}>
-              {count}
-            </span>
-          ) : null}
+          <span className={styles.entryMeta}>
+            {owner !== null ? <OwnerTag owner={owner} /> : null}
+            {count > 0 ? (
+              <span className={styles.entryCount} aria-label={`${count} comentarios`}>
+                {count}
+              </span>
+            ) : null}
+          </span>
         </button>
       </li>
     );
   };
+
+  const visible = (i: BacklogItem) => ownerFilter === 'all' || i.owner === ownerFilter;
 
   const closedSelected = item === null && grouped.closed.has(selectedId);
   const thread =
@@ -150,19 +181,42 @@ export function Backlog() {
               </li>
             </ul>
           </div>
-          {(['next', 'maybe'] as const).map((level) => (
-            <div key={level} className={styles.group}>
-              <h3 className={styles.groupTitle}>
-                {LEVEL_LABEL[level]}
-                <span className={styles.groupHint}>
-                  {level === 'next' ? 'comprometido' : 'evaluado, no comprometido'}
-                </span>
-              </h3>
-              <ul className={styles.entries}>
-                {ITEMS.filter((i) => i.level === level).map((i) => entry(i.id, i.title))}
-              </ul>
-            </div>
-          ))}
+          <div className={styles.filter} role="group" aria-label="Mostrar ítems">
+            {OWNER_FILTERS.map((f) => (
+              <button
+                key={f.value}
+                type="button"
+                className={ownerFilter === f.value ? styles.filterOn : styles.filterOption}
+                aria-pressed={ownerFilter === f.value}
+                onClick={() => setOwnerFilter(f.value)}
+              >
+                {f.label}
+              </button>
+            ))}
+          </div>
+          {ownerFilter !== 'all' ? (
+            <p className={styles.filterHint}>{OWNER_HINT[ownerFilter]}</p>
+          ) : null}
+          {(['next', 'maybe'] as const).map((level) => {
+            const items = ITEMS.filter((i) => i.level === level && visible(i));
+            return (
+              <div key={level} className={styles.group}>
+                <h3 className={styles.groupTitle}>
+                  {LEVEL_LABEL[level]}
+                  <span className={styles.groupHint}>
+                    {level === 'next' ? 'comprometido' : 'evaluado, no comprometido'}
+                  </span>
+                </h3>
+                {items.length > 0 ? (
+                  <ul className={styles.entries}>
+                    {items.map((i) => entry(i.id, i.title, i.owner))}
+                  </ul>
+                ) : (
+                  <p className={styles.groupEmpty}>Ninguno con esta etiqueta.</p>
+                )}
+              </div>
+            );
+          })}
           {grouped.closed.size > 0 ? (
             <div className={styles.group}>
               <h3 className={styles.groupTitle}>
@@ -197,8 +251,12 @@ export function Backlog() {
                   <span className={item.level === 'next' ? styles.levelNext : styles.levelMaybe}>
                     {LEVEL_LABEL[item.level]}
                   </span>
+                  {item.owner !== null ? <OwnerTag owner={item.owner} /> : null}
                 </p>
                 <h3 className={styles.detailTitle}>{item.title}</h3>
+                {item.owner !== null ? (
+                  <p className={styles.ownerHint}>{OWNER_HINT[item.owner]}</p>
+                ) : null}
               </header>
               <div className={styles.markdown} dangerouslySetInnerHTML={{ __html: html }} />
             </>

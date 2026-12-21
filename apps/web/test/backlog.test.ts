@@ -11,6 +11,7 @@ import { describe, expect, it } from 'vitest';
 import {
   FEEDBACK_ITEM,
   feedbackKindOf,
+  formerIdMap,
   groupComments,
   linkify,
   parseBacklog,
@@ -32,9 +33,13 @@ const SAMPLE = [
   '',
   '### N-02 · Primero',
   '',
+  '**Etiqueta.** ATC',
+  '',
   '**Contexto.** Algo.',
   '',
   '### N-05 (M-01) · Promovido',
+  '',
+  '**Etiqueta.** Dev',
   '',
   'Cuerpo.',
   '',
@@ -64,9 +69,25 @@ describe('separar el backlog en items', () => {
     expect(items[0]!.formerId).toBeNull();
   });
 
-  it('el cuerpo no lleva el titulo, los bordes en blanco ni el separador', () => {
+  it('el cuerpo no lleva el titulo, la etiqueta, los bordes en blanco ni el separador', () => {
     expect(items[0]!.body).toBe('**Contexto.** Algo.');
     expect(items[1]!.body).toBe('Cuerpo.');
+  });
+
+  it('lee la etiqueta de la primera linea; sin ella, queda en null', () => {
+    expect(items.map((i) => i.owner)).toEqual(['atc', 'dev', null]);
+  });
+
+  it('una etiqueta que no va en la primera linea es texto del cuerpo', () => {
+    const [late] = parseBacklog(
+      ['## Next', '', '### N-09 · Tarde', '', 'Texto.', '', '**Etiqueta.** ATC'].join('\n')
+    );
+    expect(late!.owner).toBeNull();
+    expect(late!.body).toContain('**Etiqueta.** ATC');
+  });
+
+  it('cada item promovido deja su identificador anterior para los comentarios', () => {
+    expect([...formerIdMap(items)]).toEqual([['M-01', 'N-05']]);
   });
 
   it('el archivo real se separa entero, sin items repetidos', () => {
@@ -78,6 +99,14 @@ describe('separar el backlog en items', () => {
     expect(real).toHaveLength(headings.length);
     expect(new Set(real.map((i) => i.id)).size).toBe(real.length);
     for (const item of real) expect(item.body.trim(), item.id).not.toBe('');
+  });
+
+  it('todos los items del archivo real tienen etiqueta', () => {
+    const path = fileURLToPath(new URL('../../../docs/BACKLOG.md', import.meta.url));
+    const sinEtiqueta = parseBacklog(readFileSync(path, 'utf8'))
+      .filter((i) => i.owner === null)
+      .map((i) => i.id);
+    expect(sinEtiqueta).toEqual([]);
   });
 });
 
@@ -117,6 +146,16 @@ describe('agrupar los comentarios', () => {
 
   it('los de un item que ya no esta en el archivo quedan aparte, en orden de identificador', () => {
     expect([...grouped.closed.keys()]).toEqual(['N-3', 'N-10']);
+  });
+
+  it('los dejados con el identificador anterior van al item promovido, no a cerrados', () => {
+    const promoted = groupComments(
+      [comment('m', 'M-02', 1), comment('n', 'N-24', 2)],
+      ['N-24'],
+      new Map([['M-02', 'N-24']])
+    );
+    expect(promoted.byItem.get('N-24')!.map((c) => c.id)).toEqual(['m', 'n']);
+    expect(promoted.closed.size).toBe(0);
   });
 
   it('«Sugerencias y errores» va aparte, en orden, y nunca como item cerrado (N-22)', () => {

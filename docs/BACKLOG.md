@@ -14,6 +14,15 @@ Cada ítem está en uno de dos niveles:
 
 - Cada ítem tiene un identificador estable (`N-xx` para Next, `M-xx` para Maybe). Si un ítem pasa
   de Maybe a Next, recibe un identificador `N-xx` nuevo y conserva el anterior entre paréntesis.
+- Cada ítem lleva una etiqueta, en la primera línea, que dice quién tiene que moverlo:
+
+  | Etiqueta | Significado |
+  |---|---|
+  | **ATC** | Espera una decisión o un dato del ATC, aunque también tenga trabajo de desarrollo. |
+  | **Dev** | Solo falta trabajo de desarrollo. |
+
+  La etiqueta cambia cuando cambia lo que falta: un ítem pasa a Dev cuando el ATC entrega lo
+  último que se le pidió.
 - Un ítem de Next se describe con contexto, alcance, criterios de aceptación y decisiones
   pendientes. Un ítem de Maybe basta con el problema y el valor esperado.
 - Al cerrar un ítem se elimina de este archivo y se cita su identificador en el mensaje del commit
@@ -24,6 +33,8 @@ Cada ítem está en uno de dos niveles:
 ## Next
 
 ### N-06 · Tope de velocidad sobre el suelo según la aeronave
+
+**Etiqueta.** ATC
 
 **Contexto.** La GS de cada tramo sale de la GS de la planilla del procedimiento o de la tabla de
 performance por nivel, y ninguna de las dos depende de la aeronave (RN-4.2). Un DHC6 con TAS de
@@ -82,6 +93,8 @@ en 6 vuelos de ejemplo (DAP560 y DAP561, JAT151, ROCA, UAE606 y UAL990), y dos t
 válidos.
 
 ### N-07 (M-04) · Performance por categoría de aeronave
+
+**Etiqueta.** ATC
 
 **Contexto.** Hay una sola tabla de performance (25 niveles en Firestore), que describe un jet.
 N-06 limita la GS de las aeronaves lentas, pero el perfil vertical sigue siendo el del jet: una
@@ -146,6 +159,8 @@ habitual es que disminuya: confirmarlo con el ATC.
 
 ### N-01 · Firestore como única fuente de la base de navegación
 
+**Etiqueta.** Dev
+
 **Contexto.** La base se construyó importando las planillas Excel de la dependencia
 (`basedatos/`, `tools/build-db.js`) y hoy vive en Firestore, donde se edita desde `/admin`. Las
 planillas traen información incorrecta o contradictoria (tres tablas de performance que no
@@ -205,6 +220,8 @@ los valores esperados actuales como fixtures antes de retirar nada.
 
 ### N-02 · Entradas y salidas por defecto según origen y destino
 
+**Etiqueta.** ATC
+
 **Contexto.** Al agregar un vuelo, el editor de ejercicios le asigna el primer procedimiento de la
 lista, sin considerar de dónde viene ni a dónde va. El generador de tráfico filtra las STAR por
 una región gruesa (NORTE, ESTE, SUR) definida en tablas fijas de `packages/core/src/originRegions.ts`
@@ -243,6 +260,8 @@ la SID hacia su punto de salida.
 - Si un procedimiento fuera de las admitidas se marca también en la strip o solo en el editor.
 
 ### N-03 · Corrección de datos detectados en Firestore
+
+**Etiqueta.** ATC
 
 **Contexto.** En la revisión de noviembre de 2026 se detectaron registros que afectan el cálculo
 o la integridad de la base. Los de TOY, EL449, NEBEG7A y `tma` salieron en la revisión del 8 de
@@ -303,6 +322,8 @@ obligatorios vacíos en `fixes` ni en `procedures`.
 
 ### N-05 (M-01) · Mapa de aerovías, comenzando por Chile
 
+**Etiqueta.** ATC
+
 **Contexto.** La geometría del espacio aéreo solo existe hoy como tablas de distancias. Un mapa
 interactivo la hace visible para el alumno, expone los datos faltantes o erróneos y es la base para
 reproducir un ejercicio en vivo.
@@ -359,6 +380,8 @@ el filtro de aerovías por nivel y por red (PLAN_MAPA.md §7), sin trabajo del A
 Falta revisar la vista en el navegador con los aeródromos y las aerovías cargados.
 
 ### N-13 · Datos de vigilancia radar del TMA
+
+**Etiqueta.** ATC
 
 **Contexto.** El simulador radar ([RadarSimSquare](https://github.com/brunosilva9/RadarSimSquare))
 lee la base de ATCsimS desde Firestore y la usa sin escribirla. Sin la posición de las antenas no
@@ -458,6 +481,8 @@ elevación y declinación con la AIP (AD 2.19 de SCEL).
 
 ### N-15 · Callsign radiotelefónico de los operadores
 
+**Etiqueta.** ATC
+
 **Contexto.** La voz del simulador radar dice el indicativo de cada vuelo, y las strips lo imprimen.
 Sin el callsign radiotelefónico (designador del Doc 8585 de OACI: «LAN», «SKY») el radar solo puede
 deletrear el código OACI del operador. Los 36 operadores de Firestore tienen prefijo, nombre y
@@ -496,6 +521,8 @@ Doc 8585 dice QANTAS y SWISS. Callsigns de Firestore que el ATC revisa contra el
 
 ### N-21 · Mínima de aproximación según haya salidas en la detección de conflictos
 
+**Etiqueta.** ATC
+
 **Contexto.** El 11 de diciembre de 2026 el ATC cargó en `/admin` las 12 mínimas de aproximación
 de `separation`, por pista, SIVIGATS, LVP y «con salidas» (`withDepartures`). La detección de
 conflictos (`detectConflicts` en `core`) elige la mínima por pista, SIVIGATS y LVP, pero no mira
@@ -529,6 +556,8 @@ anterior a N-01.
   medir como si hubiera salidas que no están en el ejercicio).
 
 ### N-22 · Sugerencias y errores del ATC en el backlog
+
+**Etiqueta.** ATC
 
 **Contexto.** `/backlog` (N-09, cerrado) solo admite comentarios dentro de un ítem
 (`backlogComments`, uno por `itemId`). Lo que el ATC encuentra fuera de un ítem, como un error en
@@ -564,7 +593,15 @@ app y del emulador en verde. El 20 de diciembre las reglas activas coincidían c
 comentarios en ítems de este backlog y una sugerencia en la sección general del radar, pero
 ninguna entrada en la de ATCsimS: falta el primer criterio de aceptación.
 
+El mismo día, a pedido del usuario, cada ítem pasó a llevar la etiqueta ATC o Dev, que `/backlog`
+muestra y permite filtrar, para que el ATC vea qué espera una decisión suya. Además, los
+comentarios dejados en un ítem antes de pasar a Next (los de M-02 y M-03) siguen al ítem
+promovido en `/backlog` y en `tools/backlog-comments.js`, en lugar de quedar como de un ítem
+cerrado.
+
 ### N-23 (M-12) · Altitudes mínimas de vigilancia y áreas restringidas
+
+**Etiqueta.** ATC
 
 **Contexto.** La alerta de altitud mínima (MSAW) del simulador radar (RadarSimSquare M-04) necesita
 las altitudes mínimas de vigilancia por sector, y la de área (APW, su M-05), los polígonos de las
@@ -630,6 +667,8 @@ después la verificación del ATC contra la carta.
 
 ### N-24 (M-02) · Configuración NORTE
 
+**Etiqueta.** ATC
+
 **Contexto.** Hoy solo se pueden armar ejercicios en configuración SUR. En la revisión de
 Firestore del 20 de diciembre de 2026:
 
@@ -689,6 +728,8 @@ pasar el ítem a Next el 20 de diciembre de 2026.
 
 ### N-25 (M-03) · Viento en el cálculo de la velocidad sobre el suelo
 
+**Etiqueta.** ATC
+
 **Contexto.** La GS de cada tramo sale de la GS de planilla del procedimiento o de la tabla de
 performance de la categoría, limitada por el tope de la aeronave (N-06 y N-07), y supone aire en
 calma. Ningún ejercicio guarda viento: `Weather` tiene QNH, nivel de transición, VMC, visibilidad,
@@ -743,6 +784,8 @@ ATC pidió pasar el ítem a Next el 20 de diciembre de 2026.
 
 ### M-06 · Mínimas de separación de la dependencia
 
+**Etiqueta.** ATC
+
 Fuera de los IAF, la detección de conflictos mide con los valores genéricos de OACI (Doc 4444):
 5 NM de separación radar dentro del TMA, 5 min en ruta y 1000 ft en vertical
 (`provisionalMinima.ts`), y el informe los marca como provisionales. Si la dependencia aplica esos
@@ -752,17 +795,23 @@ decidió conservar el ítem.
 
 ### M-07 · Gestión de cuentas y roles desde la aplicación
 
+**Etiqueta.** Dev
+
 Las cuentas se crean a mano en la consola de Firebase, y el rol (`admin` o `instructor`) se asigna
 en su documento de `users`, que las reglas no dejan escribir desde la aplicación. Gestionarlos
 desde `/admin` permitiría dar de alta instructores y alumnos sin entrar a la consola.
 
 ### M-10 · Ayuda por campo en los formularios de /admin
 
+**Etiqueta.** Dev
+
 La definición de cada colección (N-08) explica la colección completa, pero no cada campo: «MCL»,
 «Alcance» o «Fixes donde se exige» siguen sin explicación en el formulario de edición. Una ayuda
 breve junto a cada campo reduciría los errores de carga del ATC.
 
 ### M-11 · Geometría de esperas y aproximaciones
+
+**Etiqueta.** ATC
 
 Las 9 esperas solo tienen niveles, y las 9 aproximaciones, IAF y DA/MDA. Para que el simulador
 radar las vuele hacen falta el rumbo de acercamiento, el sentido de viraje y el alejamiento de cada
@@ -775,12 +824,16 @@ valor que se carga es el de la carta, confirmado por el ATC.
 
 ### M-13 · Curvas de nivel y terreno 3D en el mapa
 
+**Etiqueta.** Dev
+
 Curvas de nivel en pies, calculadas en el navegador desde la elevación del mapa (`relieve.bin`,
 plugin `maplibre-contour`, BSD-3), y una vista inclinada con el terreno en 3D. Dan más detalle
 cerca del TMA que el relieve actual, de unos 2 km, a cambio de más cálculo en el navegador y de
 una carta que ya no se lee en planta.
 
 ### M-14 · Sectores de control del TMA
+
+**Etiqueta.** ATC
 
 El traspaso entre sectores del simulador radar (su M-01) necesita los polígonos de los sectores de
 control del TMA Santiago y la dependencia a la que pertenece cada uno (`units`). No están en

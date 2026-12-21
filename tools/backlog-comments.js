@@ -31,15 +31,25 @@ const { getFirestore } = require('firebase-admin/firestore');
 initializeApp({ credential: cert(require(KEY_PATH)) });
 
 const BACKLOG = path.resolve(__dirname, '..', 'docs', 'BACKLOG.md');
-const openItems = new Set(
-  [...fs.readFileSync(BACKLOG, 'utf8').matchAll(/^### ([NM]-\d+)/gm)].map((m) => m[1])
-);
+// Item abierto -> su etiqueta (ATC o Dev), y el identificador anterior de los promovidos: un
+// comentario dejado en M-02 es de N-24 (M-02). Mismo criterio que apps/web/src/lib/backlog.ts.
+const openItems = new Map();
+const formerIds = new Map();
+for (const m of fs
+  .readFileSync(BACKLOG, 'utf8')
+  .matchAll(/^### ([NM]-\d+)(?: \(([NM]-\d+)\))? · .+\r?\n\r?\n(?:\*\*Etiqueta\.\*\* (ATC|Dev))?/gm)) {
+  openItems.set(m[1], m[3] ?? null);
+  if (m[2]) formerIds.set(m[2], m[1]);
+}
+const currentId = (itemId) => formerIds.get(itemId) ?? itemId;
 
 // El mismo valor que FEEDBACK_ITEM en apps/web/src/lib/backlog.ts y que firestore.rules.
 const FEEDBACK_ITEM = 'general';
 const KIND_LABEL = { recomendacion: 'Recomendación', sugerencia: 'Sugerencia', error: 'Error' };
 
-const wanted = new Set(process.argv.slice(2).map((a) => a.toUpperCase()));
+const wanted = new Set(
+  process.argv.slice(2).map((a) => (a.toLowerCase() === FEEDBACK_ITEM ? a : currentId(a.toUpperCase())))
+);
 
 const stamp = (ms) => new Date(ms).toISOString().slice(0, 16).replace('T', ' ') + ' UTC';
 
@@ -48,9 +58,10 @@ async function main() {
   const byItem = new Map();
   for (const d of snap.docs) {
     const c = d.data();
-    if (wanted.size > 0 && !wanted.has(String(c.itemId).toUpperCase())) continue;
-    if (!byItem.has(c.itemId)) byItem.set(c.itemId, []);
-    byItem.get(c.itemId).push(c);
+    const id = c.itemId === FEEDBACK_ITEM ? c.itemId : currentId(String(c.itemId));
+    if (wanted.size > 0 && !wanted.has(id)) continue;
+    if (!byItem.has(id)) byItem.set(id, []);
+    byItem.get(id).push(c);
   }
 
   if (byItem.size === 0) {
@@ -69,13 +80,21 @@ async function main() {
     if (id === FEEDBACK_ITEM) {
       console.log(`\nSugerencias y errores · ${list.length} entrada${plural}`);
     } else {
-      const state = openItems.has(id) ? '' : ' (cerrado)';
+      const state = !openItems.has(id)
+        ? ' (cerrado)'
+        : openItems.get(id) !== null
+          ? ` [${openItems.get(id)}]`
+          : '';
       console.log(`\n${id}${state} · ${list.length} comentario${plural}`);
     }
     for (const c of list) {
       const edited = c.updatedAt - c.createdAt > 1000 ? `, editado ${stamp(c.updatedAt)}` : '';
+      // Dejado con el identificador anterior del item (antes de pasar a Next).
+      const former = c.itemId !== id ? `(en ${c.itemId}) ` : '';
       const kind = c.kind ? `[${KIND_LABEL[c.kind] ?? c.kind}] ` : '';
-      console.log(`\n  ${kind}${stamp(c.createdAt)} · ${c.authorEmail || 'sin autor'}${edited}`);
+      console.log(
+        `\n  ${kind}${former}${stamp(c.createdAt)} · ${c.authorEmail || 'sin autor'}${edited}`
+      );
       for (const line of String(c.text).split('\n')) console.log(`    ${line}`);
     }
   }

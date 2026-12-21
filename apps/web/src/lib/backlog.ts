@@ -19,6 +19,22 @@ export const LEVEL_LABEL: Readonly<Record<BacklogLevel, string>> = {
   maybe: 'Maybe',
 };
 
+/**
+ * Quien tiene que mover el item. `atc`: espera una decision o un dato del ATC, aunque tambien
+ * tenga trabajo de desarrollo; `dev`: lo que falta es solo desarrollo.
+ */
+export type BacklogOwner = 'atc' | 'dev';
+
+export const OWNER_LABEL: Readonly<Record<BacklogOwner, string>> = {
+  atc: 'ATC',
+  dev: 'Dev',
+};
+
+export const OWNER_HINT: Readonly<Record<BacklogOwner, string>> = {
+  atc: 'Espera una decisión o un dato del ATC.',
+  dev: 'Solo falta trabajo de desarrollo.',
+};
+
 export interface BacklogItem {
   /** `N-07` en Next, `M-10` en Maybe. */
   readonly id: string;
@@ -26,12 +42,28 @@ export interface BacklogItem {
   readonly formerId: string | null;
   readonly title: string;
   readonly level: BacklogLevel;
-  /** El cuerpo en markdown, sin el titulo. */
+  /** La etiqueta del item, o null si el archivo no la trae. */
+  readonly owner: BacklogOwner | null;
+  /** El cuerpo en markdown, sin el titulo ni la linea de la etiqueta. */
   readonly body: string;
 }
 
 /** `### N-07 (M-04) · Performance por categoría de aeronave` */
 const HEADING = /^### ([NM]-\d+)(?: \(([NM]-\d+)\))? · (.+)$/;
+
+/** `**Etiqueta.** ATC`, primera linea del cuerpo. */
+const OWNER_LINE = /^\*\*Etiqueta\.\*\* (ATC|Dev)$/;
+
+/** La etiqueta y el cuerpo sin su linea. La etiqueta solo cuenta como primera linea del item. */
+function splitOwner(lines: readonly string[]): { owner: BacklogOwner | null; lines: readonly string[] } {
+  const first = lines.findIndex((l) => l.trim() !== '');
+  const match = first < 0 ? null : OWNER_LINE.exec(lines[first]!.trim());
+  if (match === null) return { owner: null, lines };
+  return {
+    owner: match[1] === 'ATC' ? 'atc' : 'dev',
+    lines: [...lines.slice(0, first), ...lines.slice(first + 1)],
+  };
+}
 
 /**
  * Los items de Next y Maybe, en el orden del archivo. Lo que hay antes de `## Next` ("Cómo se
@@ -45,12 +77,14 @@ export function parseBacklog(source: string): BacklogItem[] {
 
   const close = () => {
     if (current !== null && level !== null) {
+      const { owner, lines } = splitOwner(current.lines);
       items.push({
         id: current.id,
         formerId: current.formerId,
         title: current.title,
         level,
-        body: trimBody(current.lines),
+        owner,
+        body: trimBody(lines),
       });
     }
     current = null;
@@ -137,9 +171,21 @@ export interface GroupedComments {
   readonly feedback: readonly BacklogComment[];
 }
 
+/**
+ * El identificador anterior de cada item promovido (`M-02` -> `N-24`). Un comentario se guarda con
+ * el identificador que tenia el item al escribirlo; sin esto, los de un item que paso a Next se
+ * verian como de un item cerrado.
+ */
+export function formerIdMap(items: readonly BacklogItem[]): ReadonlyMap<string, string> {
+  return new Map(
+    items.flatMap((i) => (i.formerId === null ? [] : [[i.formerId, i.id] as const]))
+  );
+}
+
 export function groupComments(
   comments: readonly BacklogComment[],
-  itemIds: readonly string[]
+  itemIds: readonly string[],
+  formerIds: ReadonlyMap<string, string> = new Map()
 ): GroupedComments {
   const known = new Set(itemIds);
   const byItem = new Map<string, BacklogComment[]>();
@@ -151,9 +197,10 @@ export function groupComments(
       feedback.push(c);
       continue;
     }
-    const target = known.has(c.itemId) ? byItem : closed;
-    const list = target.get(c.itemId);
-    if (list === undefined) target.set(c.itemId, [c]);
+    const id = formerIds.get(c.itemId) ?? c.itemId;
+    const target = known.has(id) ? byItem : closed;
+    const list = target.get(id);
+    if (list === undefined) target.set(id, [c]);
     else list.push(c);
   }
   const closedSorted = new Map(

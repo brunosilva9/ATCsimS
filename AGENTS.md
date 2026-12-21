@@ -29,6 +29,8 @@ Firebase (Auth y Firestore) y sin servidor propio.
    (`node tools/backlog-comments.js N-xx`): ahí deja el ATC, desde `/backlog`, las fuentes y los
    valores del ítem. Lo que no es de un ítem (recomendaciones, sugerencias y errores) lo deja en
    la sección general: `node tools/backlog-comments.js general`.
+   Cada ítem lleva una etiqueta: **ATC** si espera una decisión o un dato del ATC, **Dev** si
+   solo falta desarrollo (skill `backlog`).
 2. **Al implementar**, respetar el alcance y los criterios de aceptación del ítem. Si aparece
    trabajo fuera del alcance, se registra como ítem nuevo en lugar de hacerlo en silencio.
 3. **Al hacer commit**, citar el identificador del ítem en el mensaje (por ejemplo, `N-03`).
