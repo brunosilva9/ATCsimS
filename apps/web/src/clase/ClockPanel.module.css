@@ -29,12 +29,12 @@
 
 /* ------------------------------------------------------------------------- reloj */
 
+/* Del alto de una strip: las flechas arriba y abajo de la hora, y los saltos de 5 min al lado. */
 .clockCell {
   display: flex;
-  flex-direction: column;
   align-items: center;
-  gap: 4px;
-  padding: 6px 12px 8px;
+  gap: 6px;
+  padding: 3px 8px;
   border-right: 1.5px solid var(--rule);
   background: color-mix(in srgb, var(--ink-ok) 10%, var(--paper));
 }
@@ -51,14 +51,14 @@
   display: grid;
   grid-template-columns: subgrid;
   align-items: center;
-  padding: 0 6px;
+  padding: 0 4px;
   border: 2px solid var(--ink-ok);
   border-radius: var(--radius);
   background: var(--paper);
   font-family: var(--font-data);
-  font-size: 40px;
+  font-size: 24px;
   font-weight: 600;
-  line-height: 1.1;
+  line-height: 1.15;
   font-variant-numeric: tabular-nums;
   cursor: default;
 }
@@ -79,22 +79,23 @@
 }
 
 .arrow {
-  width: 44px;
-  height: 24px;
+  width: 30px;
+  height: 15px;
   padding: 0;
-  font-size: 12px;
+  font-size: 8px;
   line-height: 1;
 }
 
 .steps {
   display: flex;
-  gap: 4px;
+  flex-direction: column;
+  gap: 2px;
 }
 
 .step {
-  min-height: 26px;
-  padding: 2px 8px;
-  font-size: 13px;
+  min-height: 19px;
+  padding: 0 5px;
+  font-size: 11px;
   font-weight: 600;
 }
 
@@ -114,7 +115,8 @@
 .face:focus-visible,
 .input:focus-visible,
 .toggle:focus-visible,
-.reveal:focus-visible {
+.reveal:focus-visible,
+.disclosure:focus-visible {
   outline: 2px solid var(--brand);
   outline-offset: 1px;
 }
@@ -132,7 +134,7 @@
   display: flex;
   flex-direction: column;
   justify-content: center;
-  padding: 3px 10px;
+  padding: 1px 8px;
 }
 
 .field:nth-child(-n + 2) {
@@ -151,14 +153,14 @@
   background: transparent;
   color: var(--ink);
   font-family: var(--font-data);
-  font-size: 18px;
+  font-size: 15px;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
 
 .input {
   width: 100%;
-  min-width: 0;
+  min-width: 18ch;
 }
 
 .input::placeholder {
@@ -168,6 +170,21 @@
 
 .short {
   width: 6ch;
+  min-width: 0;
+}
+
+/* Un QNH que no puede ser: subrayado en rojo, como lo marcaría el instructor. */
+.invalid {
+  box-shadow: inset 0 -2px 0 var(--pen-red);
+}
+
+.problem {
+  margin: 0;
+  padding: 2px 8px;
+  border-bottom: 1.5px solid var(--rule);
+  color: var(--pen-red);
+  font-size: 12px;
+  font-weight: 600;
 }
 
 .toggle {
@@ -178,27 +195,47 @@
 /* ----------------------------------------------------------------------- posiciones */
 
 .positions {
-  padding: 6px 10px 10px;
+  padding: 2px 8px 4px;
 }
 
-.heading {
-  margin: 0 0 6px;
-  font-size: 13px;
+/* El título de la tabla es también el botón que la pliega. */
+.disclosure {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  width: 100%;
+  padding: 2px 0;
+  border: 0;
+  background: none;
+  color: var(--rule-thin);
+  font: inherit;
+  font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.06em;
+  text-align: left;
   text-transform: uppercase;
-  color: var(--rule-thin);
+  cursor: pointer;
+}
+
+.disclosure:hover {
+  color: var(--ink);
+}
+
+.chevron {
+  width: 10px;
+  font-size: 11px;
 }
 
 .table {
   width: 100%;
+  margin-bottom: 4px;
   border-collapse: collapse;
-  font-size: 14px;
+  font-size: 13px;
 }
 
 .table th,
 .table td {
-  padding: 4px 8px 4px 0;
+  padding: 3px 8px 3px 0;
   text-align: left;
   vertical-align: top;
   border-top: 1px solid var(--rule-thin);
@@ -246,8 +283,8 @@
 }
 
 .hidden {
-  margin: 0;
-  font-size: 14px;
+  margin: 0 0 4px;
+  font-size: 13px;
   color: var(--rule-thin);
 }
 

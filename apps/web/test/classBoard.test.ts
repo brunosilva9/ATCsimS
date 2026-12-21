@@ -12,8 +12,14 @@ import type { Scenario } from '@brunosilva9/atcsims-core';
 import { findProcedure, holdings, performance } from '@brunosilva9/atcsims-navdata';
 
 import {
+  CLOCK_ID,
   FIELD_INPUT,
   HISTORY_LIMIT,
+  answerSummary,
+  checkAnswer,
+  checkClock,
+  checkQnh,
+  effectiveFlight,
   cellView,
   clockMinutes,
   commit,
@@ -60,7 +66,8 @@ describe('tablero inicial', () => {
     const board = initialBoard(scenario);
     expect(board.bays.map((b) => b.title)).toEqual(['Sector actual', 'Sector siguiente']);
     expect(ids(board, 0)).toEqual(scenario.flights.map((f) => stripId(f.id, 0)));
-    expect(ids(board, 1)).toEqual(scenario.flights.map((f) => stripId(f.id, 1)));
+    // El reloj arranca arriba de la bahía de la derecha.
+    expect(ids(board, 1)).toEqual([CLOCK_ID, ...scenario.flights.map((f) => stripId(f.id, 1))]);
   });
 
   it('la cabecera sale del ejercicio: hora de inicio, QNH, nivel de transición y VMC', () => {
@@ -367,10 +374,13 @@ describe('ClassStrip', () => {
         selectedCell: null,
         onSelectCell: () => undefined,
         clock: null,
-        editingFix: null,
+        editing: null,
         onStartEdit: () => undefined,
         onSaveFix: () => undefined,
+        onSaveEntry: () => undefined,
         onCancelEdit: () => undefined,
+        answersFolded: false,
+        entryOriginal: null,
         ...extra,
       })
     ).replaceAll('<!-- -->', '');
@@ -442,7 +452,7 @@ describe('ClassStrip', () => {
     const html = render(
       [mark({ stripId: strip, cell: { field: 'gs', fix: leg.fix }, op: 'write', value: '280' })],
       false,
-      { editingFix: leg.fix }
+      { editing: { fix: leg.fix, mode: 'answers' } }
     );
     expect(html).toContain(`Respuesta del alumno en ${leg.fix}`);
     expect(html).toContain(`Hora de ${flight.callsign} en ${leg.fix}`);
@@ -582,5 +592,169 @@ describe('reloj', () => {
     ).toBe('B');
     expect(clockMark({ kind: 'past', fix: 'B', at: 600 }, 692)).toBeNull();
     expect(clockMark({ kind: 'notYet', fix: 'A', at: 800 }, 692)).toBeNull();
+  });
+});
+
+describe('reloj en el tablero', () => {
+  it('se mueve como una strip, entre bahías, y no se puede quitar como un separador', () => {
+    let board = initialBoard(scenario);
+    board = reduce(board, { type: 'shiftBay', itemId: CLOCK_ID, delta: -1 });
+    expect(ids(board, 0)[0]).toBe(CLOCK_ID);
+    expect(ids(board, 1)).not.toContain(CLOCK_ID);
+    expect(reduce(board, { type: 'removeSeparator', id: CLOCK_ID })).toBe(board);
+  });
+
+  it('un tablero guardado antes del reloj lo recibe arriba de la última bahía, sin horas ni pliegues', () => {
+    const board = initialBoard(scenario);
+    const old = {
+      ...board,
+      bays: board.bays.map((bay) => ({ ...bay, items: bay.items.filter((i) => i.kind !== 'clock') })),
+    } as Record<string, unknown>;
+    delete old.entryTimes;
+    delete old.folded;
+    const stored = parseStored(JSON.stringify(old));
+    expect(stored).not.toBeNull();
+    expect(stored!.entryTimes).toEqual({});
+    expect(stored!.folded).toEqual([]);
+    const fixed = reconcile(stored!, scenario);
+    expect(ids(fixed, 1)[0]).toBe(CLOCK_ID);
+    expect(fixed.bays.flatMap((b) => b.items).filter((i) => i.kind === 'clock')).toHaveLength(1);
+    expect(parseStored(JSON.stringify(initialBoard(scenario)))).toEqual(initialBoard(scenario));
+  });
+});
+
+describe('hora de entrada de la clase', () => {
+  it('corre el vuelo entero en el tablero y el ejercicio no cambia', () => {
+    let board = initialBoard(scenario);
+    board = reduce(board, { type: 'entryTime', flightId: flight.id, minutes: flight.entryTime + 7 });
+    const moved = effectiveFlight(flight, board.entryTimes);
+    expect(moved.entryTime).toBe(normalize(flight.entryTime + 7));
+    expect(moved.legs.map((l) => l.eto)).toEqual(flight.legs.map((l) => normalize(l.eto + 7)));
+    expect(scenario.flights[0]!.entryTime).toBe(flight.entryTime);
+    // La referencia para validar es la hora corrida.
+    expect(referenceFor(moved, 0, { field: 'time', fix: moved.legs[2]!.fix })).toEqual({
+      kind: 'time',
+      minutes: normalize(flight.legs[2]!.eto + 7),
+    });
+    const back = reduce(board, { type: 'entryTime', flightId: flight.id, minutes: null });
+    expect(back.entryTimes).toEqual({});
+    expect(effectiveFlight(flight, back.entryTimes)).toBe(flight);
+  });
+
+  it('se olvida si el vuelo sale del ejercicio', () => {
+    const board = reduce(initialBoard(scenario), { type: 'entryTime', flightId: flight.id, minutes: 600 });
+    const fewer: Scenario = { ...scenario, flights: scenario.flights.slice(1) };
+    expect(reconcile(board, fewer).entryTimes).toEqual({});
+  });
+});
+
+describe('respuestas plegadas', () => {
+  const strip = stripId(flight.id, 0);
+  const second = stripLegs(flight, 0)[1]!;
+
+  it('se pliegan y despliegan por strip', () => {
+    let board = initialBoard(scenario);
+    board = reduce(board, { type: 'fold', stripId: strip, folded: true });
+    expect(board.folded).toEqual([strip]);
+    expect(reduce(board, { type: 'fold', stripId: strip, folded: true })).toBe(board);
+    expect(reduce(board, { type: 'fold', stripId: strip, folded: false }).folded).toEqual([]);
+  });
+
+  it('el resumen cuenta una respuesta vigente por casilla, y cómo salió', () => {
+    const marks = [
+      mark({ stripId: strip, cell: { field: 'gs', fix: second.fix }, op: 'write', value: '999' }),
+      mark({ stripId: strip, cell: { field: 'gs', fix: second.fix }, op: 'write', value: String(second.gsKt) }),
+      mark({ stripId: strip, cell: { field: 'time', fix: second.fix }, op: 'write', value: formatHhmm(normalize(second.eto) + 9) }),
+      mark({ stripId: strip, cell: { field: 'route' }, op: 'write', value: 'IY17L' }),
+      mark({ stripId: strip, cell: { field: 'route' }, op: 'write', value: 'DCT', ink: 'red' }),
+    ];
+    expect(answerSummary(marks, strip, flight, 0)).toEqual({ correct: 1, wrong: 1, other: 1 });
+  });
+});
+
+describe('valores que no pueden ser', () => {
+  it('horas: las 3520 no existen; solo minutos, hasta 59', () => {
+    expect(checkAnswer('time', '3520')).toMatch(/no es una hora/);
+    expect(checkAnswer('time', '1160')).toMatch(/no es una hora/);
+    expect(checkAnswer('time', '75')).toMatch(/no son minutos/);
+    expect(checkAnswer('time', '1136')).toBeNull();
+    expect(checkAnswer('time', '36')).toBeNull();
+    expect(checkAnswer('time', '')).toBeNull();
+    expect(checkClock('2359')).toBeNull();
+    expect(checkClock('36')).toMatch(/tres o cuatro cifras/);
+  });
+
+  it('niveles y velocidades fuera de lo posible; lejos del cálculo, sí se escriben', () => {
+    expect(checkAnswer('level', '999')).toMatch(/FL999/);
+    expect(checkAnswer('level', '99999')).toMatch(/99999 ft/);
+    expect(checkAnswer('level', '240')).toBeNull();
+    expect(checkAnswer('level', '5000')).toBeNull();
+    expect(checkAnswer('gs', '999')).toMatch(/999 kt/);
+    expect(checkAnswer('gs', '12')).toMatch(/12 kt/);
+    expect(checkAnswer('gs', '5')).toMatch(/5 kt no es una velocidad posible/);
+    expect(checkAnswer('gs', '250')).toBeNull();
+    // Un nivel equivocado pero posible es un error del alumno: se escribe y sale con ✗.
+    expect(checkAnswer('level', '100')).toBeNull();
+  });
+
+  it('códigos e identificadores con su forma', () => {
+    expect(checkAnswer('ssr', '123')).toMatch(/cuatro cifras/);
+    expect(checkAnswer('ssr', '2506')).toBeNull();
+    expect(checkAnswer('adep', 'SCE')).toMatch(/cuatro letras/);
+    expect(checkAnswer('callsign', '7LAN')).toMatch(/empieza con letra/);
+    expect(checkAnswer('route', 'DCT UGOLA')).toBeNull();
+    expect(checkQnh('1013')).toBeNull();
+    expect(checkQnh('3013')).toMatch(/no es un QNH posible/);
+  });
+});
+
+describe('ClassStrip, hora de entrada y pliegue', () => {
+  const strip = stripId(flight.id, 0);
+  const entry = stripLegs(flight, 0)[0]!;
+  const second = stripLegs(flight, 0)[1]!;
+  const render = (props: Partial<ClassStripProps>, marks: readonly Mark[] = []) =>
+    renderToString(
+      createElement(ClassStrip, {
+        flight,
+        sector: 0,
+        stripId: strip,
+        marks,
+        showComputed: true,
+        selectedCell: null,
+        onSelectCell: () => undefined,
+        clock: null,
+        editing: null,
+        onStartEdit: () => undefined,
+        onSaveFix: () => undefined,
+        onSaveEntry: () => undefined,
+        onCancelEdit: () => undefined,
+        answersFolded: false,
+        entryOriginal: null,
+        ...props,
+      })
+    ).replaceAll('<!-- -->', '');
+
+  it('un clic en la hora de entrada abre su casilla con la hora actual', () => {
+    const html = render({ editing: { fix: entry.fix, mode: 'entry' } });
+    expect(html).toContain(`Hora de entrada de ${flight.callsign} en ${entry.fix}, para la clase`);
+    expect(html).toContain(`value="${formatHhmm(entry.eto)}"`);
+  });
+
+  it('la hora de entrada cambiada lo dice, con la del ejercicio', () => {
+    const html = render({ entryOriginal: 600 });
+    expect(html).toContain('cambiada para la clase; en el ejercicio, 1000');
+    expect(html).toContain('_changed_');
+  });
+
+  it('plegadas, las respuestas del alumno no se dibujan; lo del instructor en rojo, sí', () => {
+    const marks = [
+      mark({ stripId: strip, cell: { field: 'gs', fix: second.fix }, op: 'write', value: '280' }),
+      mark({ stripId: strip, cell: { field: 'route' }, op: 'write', value: 'IY17L', ink: 'red' }),
+    ];
+    const open = render({}, marks);
+    expect(open).toContain(`velocidad en ${second.fix}`);
+    const folded = render({ answersFolded: true }, marks);
+    expect(folded).not.toContain(`velocidad en ${second.fix}`);
+    expect(folded).toContain('IY17L');
   });
 });

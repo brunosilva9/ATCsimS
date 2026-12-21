@@ -808,7 +808,10 @@ siguiente.
      el cálculo, oculto o a la vista;
    - hora, nivel y velocidad de cada fix con doble clic, como en la ficha de prueba, y casillas
      que aceptan solo su dato;
-   - reloj fijo con la posición, el nivel y la GS de cada vuelo a esa hora;
+   - reloj fijo con la posición, el nivel y la GS de cada vuelo a esa hora, que se mueve como una
+     strip;
+   - hora de entrada cambiada con un clic para la clase, sin tocar el ejercicio del banco;
+   - respuestas del alumno que se pliegan cuando ya se revisaron;
    - marcador y notas en el margen;
    - cabecera con QNH, nivel de transición, VMC y frecuencias;
    - deshacer, pantalla completa para proyector y guardado en el equipo.
@@ -843,6 +846,17 @@ El mismo día, a pedido del usuario:
 - cada casilla acepta solo su dato: cifras en hora, nivel y velocidad, octal en el SSR y
   mayúsculas en indicativos y fixes. La barra avisa cuando una casilla es dato del enunciado y no
   se valida.
+
+En la segunda revisión del usuario, también el 21 de diciembre:
+
+- el reloj quedó del alto de una strip y se mueve por el tablero como una más. La tabla de
+  posiciones se pliega;
+- un clic en la hora de entrada la cambia para la clase y corre el vuelo entero
+  (`withEntryTime` en core, que da lo mismo que calcular otra vez). El ejercicio del banco no
+  cambia;
+- las casillas rechazan lo que no puede ser, con el motivo: horas como 3520, niveles sobre FL600,
+  velocidades fuera de 40 a 700 kt. Lo que solo se aleja del cálculo se escribe y sale con ✗;
+- las respuestas de cada strip se pliegan con un botón que dice cuántas coinciden.
 
 El modelo está en `apps/web/src/clase/board.ts`, con sus pruebas en `classBoard.test.ts`; la
 posición a una hora, en `packages/core/src/position.ts`. Falta

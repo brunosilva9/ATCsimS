@@ -95,7 +95,14 @@ ejercicio guardado no cambia.
   su GS. En la strip se marca en verde ese punto. Sale del mismo cálculo de las horas de paso
   (`positionAt` en core): la hora de cada punto se reconstruye desde la entrada con el tiempo
   exacto de cada tramo. El nivel entre dos puntos es interpolado y se muestra con «≈». Con el
-  cálculo oculto, la tabla y la marca verde también se ocultan.
+  cálculo oculto, la tabla y la marca verde también se ocultan. El reloj es del alto de una strip,
+  se mueve por el tablero como una más (asa o Alt + flechas) y la tabla se pliega cuando ya se
+  revisó (pedido del usuario, 21 de diciembre).
+- **Hora de entrada de la clase:** un clic sobre la hora de entrada de una strip, que es dato del
+  enunciado, la cambia para esta corrida. El vuelo entero se corre los mismos minutos, en las dos
+  bahías, y la validación y el reloj siguen la hora nueva. Correr la entrada da lo mismo que
+  calcular otra vez (`withEntryTime` en core, probado contra el cálculo). El ejercicio del banco
+  no cambia, y la strip marca con una raya roja que la hora no es la del ejercicio.
 - **Cabecera:** el QNH, el nivel de transición, VMC o IMC y las frecuencias, junto al reloj. Sale
   del ejercicio, y el instructor la cambia durante la clase.
 - **Bahías:** dos columnas, como la planilla. A la izquierda, la strip entera del sector en que
@@ -118,10 +125,17 @@ Al tocar una casilla aparece una barra con estas acciones:
   agrega, como la aproximación junto a la ruta. Cada casilla acepta solo lo que pide: cifras en la
   hora (hasta cuatro), el nivel y la velocidad; del 0 al 7 en el código SSR; mayúsculas sin
   símbolos en el indicativo, los aeródromos y los fixes. Lo mismo el QNH y el TL de la cabecera.
+  Además, lo que no puede ser no se escribe: una hora como 3520, un nivel sobre FL600 o bajo
+  500 ft, una velocidad fuera de 40 a 700 kt, un SSR sin sus cuatro cifras. Casi siempre es un
+  error de tipeo, y se dice el motivo. Lo que se aleja del cálculo sí se escribe y sale con ✗:
+  el error del alumno es parte de la clase.
 - **Hora, nivel y velocidad de un fix (doble clic).** Abre sobre el fix las tres casillas H, N y V
   de la ficha de prueba. Enter guarda y pasa al fix siguiente de la strip; Escape cierra sin
   guardar. Lo escrito queda en azul bajo la hora del fix, en una fila N y otra V, cada uno con su
   validación. Las tres se deshacen juntas.
+- **Plegar las respuestas.** Junto a cada strip con respuestas del alumno, un botón dice cuántas
+  coinciden y cuántas no (✓2 ✗1) y las pliega cuando ya se revisaron: la strip vuelve a verse como
+  la original. Lo del instructor, en rojo, queda a la vista.
 - **Color de la tinta:** azul de lápiz, lo que dice el alumno y se valida, o rojo del instructor,
   que no se valida.
 - **Marcador** sobre la casilla.
@@ -221,7 +235,10 @@ de diciembre de 2026 (ver el avance en N-26) y espera esa revisión.
    - tachar y reescribir;
    - validar lo que se escribe contra el cálculo, con el cálculo oculto o a la vista;
    - hora, nivel y velocidad de cada fix con doble clic, y casillas que aceptan solo su dato;
-   - reloj fijo con la posición, el nivel y la GS de cada vuelo a esa hora;
+   - reloj fijo, que se mueve como una strip, con la posición, el nivel y la GS de cada vuelo a
+     esa hora;
+   - hora de entrada cambiada con un clic para la clase, sin tocar el ejercicio;
+   - casillas que rechazan lo que no puede ser, y respuestas plegables;
    - marcador y notas;
    - cabecera;
    - deshacer;

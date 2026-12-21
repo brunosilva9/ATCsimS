@@ -130,14 +130,17 @@ el instructor trabaja la corrida frente al curso:
 - a la izquierda, la strip entera del sector en que viene cada vuelo; a la derecha, un **reloj**
   fijo y, debajo, la del sector siguiente. Las strips se ordenan arrastrándolas por su asa o con
   Alt + flechas, con separadores y color de fondo;
-- el reloj se pone con flechas a la hora de la que se habla, y una tabla dice dónde debería estar
-  cada vuelo a esa hora, con su nivel y su GS. En la strip, ese punto se marca en verde;
+- el reloj se pone con flechas a la hora de la que se habla, y una tabla plegable dice dónde
+  debería estar cada vuelo a esa hora, con su nivel y su GS. En la strip, ese punto se marca en
+  verde. El reloj se mueve por el tablero como una strip;
+- **un clic** en la hora de entrada de una strip la cambia para la clase: el vuelo entero se
+  corre y el ejercicio del banco no cambia;
 - cualquier casilla se tacha, se escribe o se marca, y acepta solo su dato (cifras en una hora o
-  una velocidad). Lo escrito en **azul** es lo que dice el alumno: si es una hora, un nivel o una
+  una velocidad). Lo que no puede ser, como las 3520 o 999 kt, no se escribe. Lo escrito en **azul** es lo que dice el alumno: si es una hora, un nivel o una
   velocidad que calcula el motor, la casilla muestra si coincide, con la tolerancia de la prueba.
   Lo escrito en **rojo** es del instructor y no se valida;
 - **doble clic** sobre un fix abre sus casillas H, N y V, como en la ficha de prueba; Enter pasa
-  al fix siguiente;
+  al fix siguiente. Las respuestas de una strip se pliegan cuando ya se revisaron;
 - el cálculo del sistema se oculta mientras el curso calcula y se muestra para corregir;
 - notas en el margen, cabecera de la corrida, deshacer, tamaño de letra y pantalla completa.
 

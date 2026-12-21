@@ -367,8 +367,8 @@
 }
 
 /*
- * A la izquierda la bahía del sector actual, con la strip entera; a la derecha el reloj y, debajo,
- * la bahía del sector siguiente.
+ * Una columna por bahía: a la izquierda la del sector actual, con la strip entera; a la derecha
+ * la del sector siguiente, que arranca con el reloj (se mueve como una strip).
  */
 .layout {
   display: flex;
@@ -574,4 +574,96 @@
 .note:hover .noteRemove,
 .noteRemove:focus-visible {
   opacity: 1;
+}
+
+/* El reloj en su fila, con su asa: ocupa lo que necesita, como una strip. */
+.clockPaper {
+  flex: 0 0 auto;
+  align-self: flex-start;
+}
+
+/*
+ * Lo que dijo el alumno en una strip, con cuántas coinciden: se pliega cuando ya se revisó y la
+ * strip vuelve a verse como la original.
+ */
+.fold {
+  flex: 0 0 auto;
+  align-self: flex-start;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1px;
+  margin-top: 2px;
+  padding: 3px 6px;
+  border: 1px solid var(--pen);
+  border-radius: var(--radius);
+  background: var(--paper);
+  color: var(--pen);
+  font-family: var(--font-strip);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.2;
+  text-align: left;
+  cursor: pointer;
+}
+
+.fold:hover {
+  background: color-mix(in srgb, var(--pen) 8%, var(--paper));
+}
+
+.fold:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 1px;
+}
+
+/* Plegadas: discretas, para que no compitan con las strips. */
+.foldClosed {
+  border-style: dashed;
+  border-color: var(--rule-thin);
+  color: var(--rule-thin);
+}
+
+.foldLabel {
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.foldCounts {
+  display: inline-flex;
+  gap: 6px;
+  font-family: var(--font-data);
+  font-size: 13px;
+}
+
+.foldOk {
+  color: var(--ink-ok);
+}
+
+.foldBad {
+  color: var(--pen-red);
+}
+
+.foldClosed .foldOk,
+.foldClosed .foldBad {
+  color: inherit;
+}
+
+/* Lo que no se puede escribir en la casilla, y por qué. */
+.writeError {
+  margin: 0;
+  color: var(--danger);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
 }

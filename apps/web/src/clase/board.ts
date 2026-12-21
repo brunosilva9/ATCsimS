@@ -12,7 +12,7 @@
  * Todo es inmutable: cada acción devuelve un tablero nuevo, y así deshacer es volver al anterior.
  */
 
-import { DEFAULT_TOLERANCE, formatHhmm, isGiven, normalize } from '@brunosilva9/atcsims-core';
+import { DEFAULT_TOLERANCE, formatHhmm, isGiven, normalize, withEntryTime } from '@brunosilva9/atcsims-core';
 import type { UtcMinutes } from '@brunosilva9/atcsims-core';
 import type { Flight, FlightLeg, Scenario } from '@brunosilva9/atcsims-core';
 
@@ -52,7 +52,12 @@ export type BoardItem =
       readonly id: string;
       readonly color: FillColor;
       readonly label: string;
-    };
+    }
+  /** El reloj con la cabecera: se mueve como una strip más, pero no se quita. */
+  | { readonly kind: 'clock'; readonly id: string };
+
+export const CLOCK_ID = 'reloj';
+const CLOCK_ITEM: BoardItem = { kind: 'clock', id: CLOCK_ID };
 
 export interface Bay {
   readonly id: string;
@@ -101,6 +106,13 @@ export interface Board {
   readonly marks: readonly Mark[];
   readonly notes: readonly Note[];
   readonly header: BoardHeader;
+  /**
+   * Horas de entrada cambiadas en la clase, por vuelo, en minutos. El ejercicio del banco no
+   * cambia: el tablero corre las horas de paso del vuelo (`effectiveFlight`).
+   */
+  readonly entryTimes: Readonly<Record<string, number>>;
+  /** Strips con las respuestas del alumno plegadas: ya se revisaron y la strip vuelve a verse limpia. */
+  readonly folded: readonly string[];
 }
 
 /** Las bahías con que arranca un tablero. El modelo admite más, una por sector. */
@@ -149,25 +161,35 @@ function headerFrom(scenario: Scenario): BoardHeader {
   };
 }
 
+/** El reloj arranca arriba de la última bahía, a la derecha, como en la planilla. */
+const CLOCK_BAY = SECTOR_TITLES.length - 1;
+
 export function initialBoard(scenario: Scenario): Board {
   return {
     version: 1,
     scenarioId: scenario.id,
-    bays: SECTOR_TITLES.map((title, sector) => ({
-      id: `bahia-${sector}`,
-      title,
-      items: scenario.flights.map((flight) => ({
+    bays: SECTOR_TITLES.map((title, sector) => {
+      const strips: BoardItem[] = scenario.flights.map((flight) => ({
         kind: 'strip' as const,
         id: stripId(flight.id, sector),
         flightId: flight.id,
         sector,
-      })),
-    })),
+      }));
+      return { id: `bahia-${sector}`, title, items: sector === CLOCK_BAY ? [CLOCK_ITEM, ...strips] : strips };
+    }),
     fills: {},
     marks: [],
     notes: [],
     header: headerFrom(scenario),
+    entryTimes: {},
+    folded: [],
   };
+}
+
+/** El vuelo como se ve en el tablero: con la hora de entrada que puso el instructor, si la cambió. */
+export function effectiveFlight(flight: Flight, entryTimes: Board['entryTimes']): Flight {
+  const entry = entryTimes[flight.id];
+  return entry === undefined ? flight : withEntryTime(flight, entry);
 }
 
 /**
@@ -194,16 +216,25 @@ export function reconcile(board: Board, scenario: Scenario): Board {
       }));
     return missing.length === 0 ? bay : { ...bay, items: [...bay.items, ...missing] };
   });
+  // Un tablero guardado antes del reloj no lo tiene: entra arriba de la última bahía.
+  const hasClock = bays.some((bay) => bay.items.some((item) => item.kind === 'clock'));
+  const last = bays.length - 1;
+  const withClock =
+    hasClock || last < 0
+      ? bays
+      : bays.map((bay, i) => (i === last ? { ...bay, items: [CLOCK_ITEM, ...bay.items] } : bay));
   const strips = new Set(
-    bays.flatMap((bay) => bay.items.filter((i) => i.kind === 'strip').map((i) => i.id))
+    withClock.flatMap((bay) => bay.items.filter((i) => i.kind === 'strip').map((i) => i.id))
   );
   return {
     ...board,
     scenarioId: scenario.id,
-    bays,
+    bays: withClock,
     fills: Object.fromEntries(Object.entries(board.fills).filter(([id]) => strips.has(id))),
     marks: board.marks.filter((m) => strips.has(m.stripId)),
     notes: board.notes.filter((n) => strips.has(n.stripId)),
+    entryTimes: Object.fromEntries(Object.entries(board.entryTimes).filter(([id]) => flights.has(id))),
+    folded: board.folded.filter((id) => strips.has(id)),
   };
 }
 
@@ -226,6 +257,9 @@ export type BoardAction =
   | { readonly type: 'addNote'; readonly note: Note }
   | { readonly type: 'removeNote'; readonly id: string }
   | { readonly type: 'header'; readonly patch: Partial<BoardHeader> }
+  /** La hora de entrada de un vuelo para la clase. null vuelve a la del ejercicio. */
+  | { readonly type: 'entryTime'; readonly flightId: string; readonly minutes: number | null }
+  | { readonly type: 'fold'; readonly stripId: string; readonly folded: boolean }
   | { readonly type: 'reset'; readonly board: Board };
 
 export function locate(board: Board, itemId: string): { bay: number; index: number } | null {
@@ -316,7 +350,9 @@ export function reduce(board: Board, action: BoardAction): Board {
         item.label === action.label ? item : { ...item, label: action.label }
       );
     case 'removeSeparator': {
-      if (locate(board, action.id) === null) return board;
+      // Solo un separador: el reloj y las strips no se quitan del tablero.
+      const place = locate(board, action.id);
+      if (place === null || board.bays[place.bay]!.items[place.index]!.kind !== 'separator') return board;
       return {
         ...board,
         bays: board.bays.map((bay) => ({
@@ -360,6 +396,23 @@ export function reduce(board: Board, action: BoardAction): Board {
         (key) => header[key] === board.header[key]
       );
       return same ? board : { ...board, header };
+    }
+    case 'entryTime': {
+      const current = board.entryTimes[action.flightId] ?? null;
+      const minutes = action.minutes === null ? null : normalize(action.minutes);
+      if (current === minutes) return board;
+      const { [action.flightId]: _removed, ...rest } = board.entryTimes;
+      return { ...board, entryTimes: minutes === null ? rest : { ...rest, [action.flightId]: minutes } };
+    }
+    case 'fold': {
+      const isFolded = board.folded.includes(action.stripId);
+      if (isFolded === action.folded) return board;
+      return {
+        ...board,
+        folded: action.folded
+          ? [...board.folded, action.stripId]
+          : board.folded.filter((id) => id !== action.stripId),
+      };
     }
     case 'reset':
       return action.board;
@@ -437,6 +490,43 @@ export function cellView(marks: readonly Mark[], stripIdValue: string, cell: Str
 export function currentAnswer(marks: readonly Mark[], stripIdValue: string, cell: StripCell): string {
   const answers = cellView(marks, stripIdValue, cell).written.filter((w) => w.ink === 'pen' && !w.struck);
   return answers[answers.length - 1]?.value ?? '';
+}
+
+export interface AnswerSummary {
+  readonly correct: number;
+  readonly wrong: number;
+  /** Lo que no se valida o no se entiende: dato del enunciado, ruta, texto. */
+  readonly other: number;
+}
+
+/**
+ * Cuántas respuestas vigentes del alumno tiene una strip y cómo salieron: lo que dice el botón que
+ * las pliega. Cuenta una por casilla, la última en azul sin tachar.
+ */
+export function answerSummary(
+  marks: readonly Mark[],
+  stripIdValue: string,
+  flight: Flight,
+  sector: number
+): AnswerSummary {
+  const seen = new Set<string>();
+  let correct = 0;
+  let wrong = 0;
+  let other = 0;
+  for (const mark of marks) {
+    if (mark.stripId !== stripIdValue || mark.op !== 'write' || mark.ink !== 'pen') continue;
+    const key = `${mark.cell.field}|${mark.cell.fix ?? ''}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    const value = currentAnswer(marks, stripIdValue, mark.cell);
+    if (value === '') continue;
+    const reference = referenceFor(flight, sector, mark.cell);
+    const verdict = reference === null ? null : validate(reference, value).verdict;
+    if (verdict === 'CORRECT') correct += 1;
+    else if (verdict === 'OUT_OF_TOLERANCE') wrong += 1;
+    else other += 1;
+  }
+  return { correct, wrong, other };
 }
 
 /**
@@ -603,6 +693,87 @@ export const HEADER_INPUT = {
   transitionLevel: { allowed: LETTERS_DIGITS, maxLength: 5, numeric: false },
 } as const satisfies Record<string, FieldInput>;
 
+/**
+ * Límites de lo posible. No son la tolerancia: una hora o un nivel que se aleja del cálculo se
+ * escribe igual y sale con ✗, porque el error del alumno es parte de la clase. Estos solo atajan
+ * lo que no puede ser (las 3520, 999 kt), que casi siempre es un error de tipeo.
+ */
+export const PLAUSIBLE = {
+  levelFt: { min: 500, max: 60000 },
+  speedKt: { min: 40, max: 700 },
+  qnhHpa: { min: 900, max: 1099 },
+} as const;
+
+const TIME_IMPOSSIBLE = 'las horas van de 00 a 23 y los minutos de 00 a 59.';
+
+/** Una hora completa, para la hora de entrada: «1105» o «105». null si se puede usar. */
+export function checkClock(text: string): string | null {
+  const t = text.trim();
+  if (t === '') return 'Escriba la hora, por ejemplo 1105.';
+  if (!/^\d{3,4}$/.test(t)) return 'La hora se escribe con tres o cuatro cifras, por ejemplo 1105.';
+  return parseClock(t) === null ? `${t} no es una hora: ${TIME_IMPOSSIBLE}` : null;
+}
+
+/**
+ * Si lo escrito en una casilla puede ser un valor real. Devuelve el motivo si no; null si se puede
+ * escribir. Vacío no es error: no se escribe nada.
+ */
+export function checkAnswer(field: StripCell['field'], text: string): string | null {
+  const t = text.trim();
+  if (t === '') return null;
+  switch (field) {
+    case 'time': {
+      if (/^\d{1,2}$/.test(t)) {
+        return Number(t) <= 59 ? null : `${t} no son minutos: ${TIME_IMPOSSIBLE}`;
+      }
+      return checkClock(t);
+    }
+    case 'level': {
+      const ft = parseLevelAnswer(t);
+      if (ft === null) return 'Escriba el nivel de vuelo (240) o la altitud en pies (5000).';
+      const { min, max } = PLAUSIBLE.levelFt;
+      if (ft < min || ft > max) {
+        // Como lo interpreta parseLevelAnswer: hasta 999 es nivel de vuelo; desde 1000, pies.
+        const read = Number(t) < 1000 ? `FL${t.padStart(3, '0')}` : `${ft} ft`;
+        return `${t} se lee como ${read}, que no es un nivel posible: va de ${min} ft a FL${max / 100}.`;
+      }
+      return null;
+    }
+    case 'gs':
+    case 'tas': {
+      // Una sola cifra no es una velocidad, pero se lee: «5» dice 5 kt, no «no se entiende».
+      const kt = parseSpeedAnswer(t) ?? (/^\d+$/.test(t) ? Number(t) : null);
+      const { min, max } = PLAUSIBLE.speedKt;
+      if (kt === null) return 'Escriba la velocidad en nudos, por ejemplo 250.';
+      return kt < min || kt > max ? `${kt} kt no es una velocidad posible: va de ${min} a ${max} kt.` : null;
+    }
+    case 'ssr':
+      return /^[0-7]{4}$/.test(t) ? null : 'El código SSR tiene cuatro cifras, del 0 al 7.';
+    case 'adep':
+    case 'ades':
+      return /^[A-Z]{4}$/.test(t) ? null : 'Un aeródromo se escribe con su indicador OACI de cuatro letras.';
+    case 'type':
+      return /^[A-Z][A-Z0-9]{1,3}$/.test(t) ? null : 'El tipo de aeronave va de 2 a 4 caracteres, por ejemplo A320.';
+    case 'callsign':
+      return /^[A-Z][A-Z0-9]{1,6}$/.test(t) ? null : 'El indicativo empieza con letra y tiene de 2 a 7 caracteres.';
+    case 'fix':
+      return /^[A-Z][A-Z0-9]{1,4}$/.test(t) ? null : 'Un fix se escribe con 2 a 5 caracteres, por ejemplo UGOLA.';
+    case 'route':
+      return null;
+  }
+}
+
+/** El QNH de la cabecera: un aviso, no un bloqueo, porque se escribe tecla a tecla. */
+export function checkQnh(text: string): string | null {
+  const t = text.trim();
+  if (t === '') return null;
+  const { min, max } = PLAUSIBLE.qnhHpa;
+  const hpa = Number(t);
+  return Number.isInteger(hpa) && hpa >= min && hpa <= max
+    ? null
+    : `${t} hPa no es un QNH posible: va de ${min} a ${max} hPa.`;
+}
+
 export interface Validation {
   readonly verdict: 'CORRECT' | 'OUT_OF_TOLERANCE' | 'UNREADABLE';
   /** Cuánto se desvía, en minutos o en pies. 0 si no se entiende. */
@@ -752,6 +923,10 @@ export function parseStored(text: string | null): Board | null {
   }
   if (!isRecord(value) || value.version !== 1 || typeof value.scenarioId !== 'string') return null;
   const { bays, marks, notes, fills, header } = value;
+  // Los tableros guardados antes del reloj no traen estos dos: valen vacíos.
+  const entryTimes = value.entryTimes ?? {};
+  const folded = value.folded ?? [];
+  if (!isRecord(entryTimes) || !Array.isArray(folded)) return null;
   if (!Array.isArray(bays) || !Array.isArray(marks) || !Array.isArray(notes)) return null;
   if (!isRecord(fills) || !isRecord(header)) return null;
   const baysOk = bays.every(
@@ -769,7 +944,8 @@ export function parseStored(text: string | null): Board | null {
             typeof item.sector === 'number') ||
             (item.kind === 'separator' &&
               typeof item.label === 'string' &&
-              FILL_COLORS.includes(item.color as FillColor)))
+              FILL_COLORS.includes(item.color as FillColor)) ||
+            item.kind === 'clock')
       )
   );
   const marksOk = marks.every(
@@ -793,5 +969,10 @@ export function parseStored(text: string | null): Board | null {
   const headerOk =
     ['clock', 'qnh', 'transitionLevel', 'frequencies'].every((k) => typeof header[k] === 'string') &&
     (header.met === 'VMC' || header.met === 'IMC');
-  return baysOk && marksOk && notesOk && fillsOk && headerOk ? (value as unknown as Board) : null;
+  const entryTimesOk = Object.values(entryTimes).every(
+    (m) => typeof m === 'number' && Number.isInteger(m) && m >= 0 && m < MINUTES_PER_DAY
+  );
+  const foldedOk = folded.every((id) => typeof id === 'string');
+  if (!(baysOk && marksOk && notesOk && fillsOk && headerOk && entryTimesOk && foldedOk)) return null;
+  return { ...(value as unknown as Board), entryTimes: entryTimes as Board['entryTimes'], folded: folded as string[] };
 }

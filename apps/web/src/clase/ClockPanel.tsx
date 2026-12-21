@@ -12,7 +12,7 @@ import { formatHhmm, normalize } from '@brunosilva9/atcsims-core';
 import type { Flight, FlightPosition, UtcMinutes } from '@brunosilva9/atcsims-core';
 
 import { levelLabel } from '../components/stripData.js';
-import { HEADER_INPUT, formatClock, sanitizeInput, type BoardHeader } from './board.js';
+import { HEADER_INPUT, checkQnh, formatClock, sanitizeInput, type BoardHeader } from './board.js';
 import { cx } from './cx.js';
 import styles from './ClockPanel.module.css';
 
@@ -114,6 +114,9 @@ export interface ClockPanelProps {
   readonly rows: readonly { readonly flight: Flight; readonly position: FlightPosition | null }[];
   readonly showComputed: boolean;
   readonly onShowComputed: () => void;
+  /** La tabla de posiciones se pliega cuando ya se revisó. */
+  readonly positionsOpen: boolean;
+  readonly onTogglePositions: () => void;
 }
 
 export function ClockPanel({
@@ -125,10 +128,13 @@ export function ClockPanel({
   rows,
   showComputed,
   onShowComputed,
+  positionsOpen,
+  onTogglePositions,
 }: ClockPanelProps) {
   const set = (minutes: number) => onClock(normalize(minutes));
   const text = formatHhmm(clock);
   const label = formatClock(clock);
+  const qnhProblem = checkQnh(header.qnh);
 
   const arrow = (delta: number, name: string, up: boolean) => (
     <button
@@ -146,7 +152,6 @@ export function ClockPanel({
     <section className={styles.panel} aria-label="Reloj y cabecera de la corrida">
       <div className={styles.top}>
         <div className={styles.clockCell}>
-          <span className={styles.label}>Hora</span>
           <div className={styles.clock}>
             {arrow(60, 'Una hora más', true)}
             <span />
@@ -169,6 +174,8 @@ export function ClockPanel({
                   PageDown: -10,
                 };
                 const delta = step[event.key];
+                // Alt + flechas mueve el reloj por el tablero, como una strip: no la hora.
+                if (event.altKey) return;
                 if (delta !== undefined) {
                   event.preventDefault();
                   set(clock + delta);
@@ -187,8 +194,8 @@ export function ClockPanel({
             {arrow(-1, 'Un minuto menos', false)}
           </div>
           <div className={styles.steps}>
-            <button type="button" className={styles.step} onClick={() => set(clock - 5)}>
-              −5 min
+            <button type="button" className={styles.step} onClick={() => set(clock + 5)}>
+              +5
             </button>
             <button
               type="button"
@@ -199,8 +206,8 @@ export function ClockPanel({
             >
               Inicio
             </button>
-            <button type="button" className={styles.step} onClick={() => set(clock + 5)}>
-              +5 min
+            <button type="button" className={styles.step} onClick={() => set(clock - 5)}>
+              −5
             </button>
           </div>
         </div>
@@ -209,10 +216,12 @@ export function ClockPanel({
           <label className={styles.field}>
             <span className={styles.label}>QNH</span>
             <input
-              className={cx(styles.input, styles.short)}
+              className={cx(styles.input, styles.short, qnhProblem !== null && styles.invalid)}
               value={header.qnh}
               inputMode="numeric"
               maxLength={HEADER_INPUT.qnh.maxLength}
+              aria-invalid={qnhProblem !== null}
+              title={qnhProblem ?? undefined}
               onChange={(e) =>
                 onHeader({ qnh: sanitizeInput(HEADER_INPUT.qnh, e.target.value) }, 'cabecera:qnh')
               }
@@ -255,10 +264,25 @@ export function ClockPanel({
           </label>
         </div>
       </div>
+      {qnhProblem !== null ? (
+        <p className={styles.problem} role="alert">
+          {qnhProblem}
+        </p>
+      ) : null}
 
       <div className={styles.positions}>
-        <h2 className={styles.heading}>Dónde debería estar a las {label}</h2>
-        {showComputed ? (
+        <button
+          type="button"
+          className={styles.disclosure}
+          aria-expanded={positionsOpen}
+          onClick={onTogglePositions}
+        >
+          <span aria-hidden="true" className={styles.chevron}>
+            {positionsOpen ? '▾' : '▸'}
+          </span>
+          Dónde debería estar cada vuelo a las {label}
+        </button>
+        {!positionsOpen ? null : showComputed ? (
           <table className={styles.table}>
             <thead>
               <tr>
