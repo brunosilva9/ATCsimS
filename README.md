@@ -127,12 +127,18 @@ alumno, y solo la ve el instructor.
 (etapa 1 de [`docs/PLAN_MODO_CLASE.md`](docs/PLAN_MODO_CLASE.md)). Reemplaza a la planilla en que
 el instructor trabaja la corrida frente al curso:
 
-- las strips de cada vuelo en dos bahías, la del sector en que viene y la del siguiente, que se
-  ordenan arrastrándolas por su asa o con Alt + flechas, con separadores y color de fondo;
-- cualquier casilla se tacha, se escribe o se marca. Lo escrito en **azul** es lo que dice el
-  alumno: si es una hora o un nivel que calcula el motor, la casilla muestra si coincide, con la
-  tolerancia de la prueba. Lo escrito en **rojo** es del instructor y no se valida;
-- las horas del sistema se ocultan mientras el curso calcula y se muestran para corregir;
+- a la izquierda, la strip entera del sector en que viene cada vuelo; a la derecha, un **reloj**
+  fijo y, debajo, la del sector siguiente. Las strips se ordenan arrastrándolas por su asa o con
+  Alt + flechas, con separadores y color de fondo;
+- el reloj se pone con flechas a la hora de la que se habla, y una tabla dice dónde debería estar
+  cada vuelo a esa hora, con su nivel y su GS. En la strip, ese punto se marca en verde;
+- cualquier casilla se tacha, se escribe o se marca, y acepta solo su dato (cifras en una hora o
+  una velocidad). Lo escrito en **azul** es lo que dice el alumno: si es una hora, un nivel o una
+  velocidad que calcula el motor, la casilla muestra si coincide, con la tolerancia de la prueba.
+  Lo escrito en **rojo** es del instructor y no se valida;
+- **doble clic** sobre un fix abre sus casillas H, N y V, como en la ficha de prueba; Enter pasa
+  al fix siguiente;
+- el cálculo del sistema se oculta mientras el curso calcula y se muestra para corregir;
 - notas en el margen, cabecera de la corrida, deshacer, tamaño de letra y pantalla completa.
 
 El tablero se guarda en el equipo, por ejercicio, así que se puede preparar antes de la clase. No

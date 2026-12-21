@@ -88,11 +88,20 @@ ejercicio guardado no cambia.
 
 ### 4.2 El tablero
 
-- **Cabecera:** la hora del ejercicio, el QNH, el nivel de transición, VMC o IMC y las frecuencias.
-  Sale del ejercicio, y el instructor la cambia durante la clase.
-- **Bahías:** dos columnas, como la planilla. A la izquierda la strip del sector en que viene cada
-  vuelo; a la derecha, la del sector siguiente. Se puede mostrar solo una. El modelo admite más
-  bahías, una por sector, aunque en clase se usan pocas.
+- **Reloj:** fijo, no corre solo. El instructor lo pone a la hora de la que habla («son las
+  11:32») con flechas para la hora y los minutos, ±5 min o el teclado, y vuelve a la hora de inicio
+  con un botón (pedido del usuario, 21 de diciembre). Debajo, una tabla dice dónde debería estar
+  cada vuelo a esa hora: sobre qué punto o entre cuáles, cuánto le falta al siguiente, su nivel y
+  su GS. En la strip se marca en verde ese punto. Sale del mismo cálculo de las horas de paso
+  (`positionAt` en core): la hora de cada punto se reconstruye desde la entrada con el tiempo
+  exacto de cada tramo. El nivel entre dos puntos es interpolado y se muestra con «≈». Con el
+  cálculo oculto, la tabla y la marca verde también se ocultan.
+- **Cabecera:** el QNH, el nivel de transición, VMC o IMC y las frecuencias, junto al reloj. Sale
+  del ejercicio, y el instructor la cambia durante la clase.
+- **Bahías:** dos columnas, como la planilla. A la izquierda, la strip entera del sector en que
+  viene cada vuelo, con todos sus fixes. A la derecha, debajo del reloj, la del sector siguiente.
+  Se puede mostrar solo una. El modelo admite más bahías, una por sector, aunque en clase se usan
+  pocas.
 - **Mover:** cada strip se arrastra con el mouse dentro de su bahía o a la otra. Con teclado, se
   elige la strip y se mueve con Alt + flechas.
 - **Separadores:** barras de color que se insertan y se mueven como una strip, para agrupar.
@@ -106,7 +115,13 @@ Al tocar una casilla aparece una barra con estas acciones:
 - **Tachar.** El valor queda visible, cruzado, como en papel.
 - **Escribir.** Una hora, un nivel, una velocidad, un fix o un texto libre. En la hora, el nivel,
   la velocidad y el código SSR, el valor anterior queda tachado solo. En el resto lo escrito se
-  agrega, como la aproximación junto a la ruta.
+  agrega, como la aproximación junto a la ruta. Cada casilla acepta solo lo que pide: cifras en la
+  hora (hasta cuatro), el nivel y la velocidad; del 0 al 7 en el código SSR; mayúsculas sin
+  símbolos en el indicativo, los aeródromos y los fixes. Lo mismo el QNH y el TL de la cabecera.
+- **Hora, nivel y velocidad de un fix (doble clic).** Abre sobre el fix las tres casillas H, N y V
+  de la ficha de prueba. Enter guarda y pasa al fix siguiente de la strip; Escape cierra sin
+  guardar. Lo escrito queda en azul bajo la hora del fix, en una fila N y otra V, cada uno con su
+  validación. Las tres se deshacen juntas.
 - **Color de la tinta:** azul de lápiz, lo que dice el alumno y se valida, o rojo del instructor,
   que no se valida.
 - **Marcador** sobre la casilla.
@@ -123,11 +138,12 @@ Las marcas son una capa sobre la strip calculada. No cambian el cálculo ni el e
 ### 4.4 Con ayuda del sistema
 
 - **Validar lo que dice el alumno.** Es el centro del modo (respuesta del 21 de diciembre). El
-  alumno calcula en voz alta y el instructor escribe su respuesta en la casilla: una hora en la
-  casilla de un fix o el nivel de entrada. El sistema la compara con su cálculo, con la misma
-  tolerancia del modo prueba (1 min, 100 ft), y marca si coincide o por cuánto se desvía. Las
-  horas calculadas se pueden ocultar mientras el curso calcula y mostrar al corregir. Entra en la
-  etapa 1.
+  alumno calcula en voz alta y el instructor escribe su respuesta en la casilla: la hora, el nivel
+  o la velocidad de un fix, o el nivel de entrada. El sistema la compara con su cálculo, con la
+  misma tolerancia del modo prueba (1 min, 100 ft, 10 kt), y marca si coincide o por cuánto se
+  desvía. El cálculo se puede ocultar mientras el curso calcula y mostrar al corregir. Lo que es
+  dato del enunciado (el punto de entrada, la TAS del plan) se escribe, pero no se valida, y la
+  barra lo dice. Entra en la etapa 1.
 - **Instruir.** El instructor da una instrucción y el motor recalcula, como en Práctica: tacha las
   estimadas que cambian y escribe las nuevas. Las marcas a mano se conservan, y la validación
   compara contra la hora recalculada.
@@ -203,14 +219,15 @@ de diciembre de 2026 (ver el avance en N-26) y espera esa revisión.
    - mover y separar;
    - color de fondo;
    - tachar y reescribir;
-   - validar lo que se escribe contra el cálculo, con las horas calculadas ocultas o a la vista;
+   - validar lo que se escribe contra el cálculo, con el cálculo oculto o a la vista;
+   - hora, nivel y velocidad de cada fix con doble clic, y casillas que aceptan solo su dato;
+   - reloj fijo con la posición, el nivel y la GS de cada vuelo a esa hora;
    - marcador y notas;
    - cabecera;
    - deshacer;
    - pantalla completa;
    - guardado en el equipo.
-2. **Ayuda del sistema:** instruir con recálculo, mostrar el cálculo, conflictos a pedido y la hora
-   del ejercicio.
+2. **Ayuda del sistema:** instruir con recálculo, mostrar el cálculo y conflictos a pedido.
 3. **Banco y momentos:** guardar la corrida en Firestore, momentos, imprimir y Excel.
 
 ## 7. Preguntas para el ATC

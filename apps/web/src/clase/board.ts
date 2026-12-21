@@ -13,6 +13,7 @@
  */
 
 import { DEFAULT_TOLERANCE, formatHhmm, isGiven, normalize } from '@brunosilva9/atcsims-core';
+import type { UtcMinutes } from '@brunosilva9/atcsims-core';
 import type { Flight, FlightLeg, Scenario } from '@brunosilva9/atcsims-core';
 
 import { levelLabel, sectorLegs, type StripCell } from '../components/stripData.js';
@@ -138,9 +139,8 @@ export function stripLegs(flight: Flight, sector: number): readonly FlightLeg[] 
 }
 
 function headerFrom(scenario: Scenario): BoardHeader {
-  const clock = formatHhmm(scenario.startTime);
   return {
-    clock: `${clock.slice(0, 2)}:${clock.slice(2)}`,
+    clock: formatClock(scenario.startTime),
     qnh: String(scenario.weather.qnhHpa),
     transitionLevel: scenario.weather.transitionLevel,
     met: scenario.weather.vmc ? 'VMC' : 'IMC',
@@ -219,6 +219,8 @@ export type BoardAction =
   | { readonly type: 'removeSeparator'; readonly id: string }
   | { readonly type: 'fill'; readonly stripId: string; readonly color: FillColor | null }
   | { readonly type: 'mark'; readonly mark: Mark }
+  /** Varias marcas en un solo paso de deshacer: la hora, el nivel y la velocidad de un fix. */
+  | { readonly type: 'marks'; readonly marks: readonly Mark[] }
   | { readonly type: 'clearCell'; readonly stripId: string; readonly cell: StripCell }
   | { readonly type: 'removeMarks'; readonly ids: readonly string[] }
   | { readonly type: 'addNote'; readonly note: Note }
@@ -331,6 +333,8 @@ export function reduce(board: Board, action: BoardAction): Board {
     }
     case 'mark':
       return { ...board, marks: [...board.marks, action.mark] };
+    case 'marks':
+      return action.marks.length === 0 ? board : { ...board, marks: [...board.marks, ...action.marks] };
     case 'clearCell': {
       const marks = board.marks.filter(
         (m) => m.stripId !== action.stripId || !sameCell(m.cell, action.cell)
@@ -391,6 +395,7 @@ export interface CellView {
 export const REPLACING_FIELDS: ReadonlySet<StripCell['field']> = new Set([
   'time',
   'level',
+  'gs',
   'tas',
   'ssr',
 ]);
@@ -425,6 +430,16 @@ export function cellView(marks: readonly Mark[], stripIdValue: string, cell: Str
 }
 
 /**
+ * Lo último que dijo el alumno en una casilla y sigue vigente (azul, sin tachar). Es lo que
+ * muestran las casillas H, N y V al abrirse, y contra lo que se compara al guardar: lo que no
+ * cambió no se vuelve a escribir.
+ */
+export function currentAnswer(marks: readonly Mark[], stripIdValue: string, cell: StripCell): string {
+  const answers = cellView(marks, stripIdValue, cell).written.filter((w) => w.ink === 'pen' && !w.struck);
+  return answers[answers.length - 1]?.value ?? '';
+}
+
+/**
  * Marcas cuyo fix ya no está en su strip: el ejercicio cambió en el editor o, en la etapa 2, una
  * instrucción (un directo) sacó el punto. No se borran solas: se listan para que el instructor
  * decida.
@@ -450,27 +465,37 @@ export function orphanMarks(board: Board, scenario: Scenario): readonly Mark[] {
 /** El valor que calcula el motor para una casilla, cuando es algo que el alumno calcula. */
 export type Reference =
   | { readonly kind: 'time'; readonly minutes: number }
-  | { readonly kind: 'level'; readonly ft: number; readonly assumed: boolean };
+  | { readonly kind: 'level'; readonly ft: number; readonly assumed: boolean }
+  | { readonly kind: 'speed'; readonly kt: number };
 
 /**
- * Lo que es dato del enunciado no se valida: la hora y el nivel del punto de entrada de un vuelo
- * (`isGiven`) son el problema, no la respuesta. La strip del sector siguiente sí se valida
- * entera, porque su primer punto es el de transferencia y su hora se calcula.
+ * Lo que es dato del enunciado no se valida: la hora, el nivel y la velocidad del punto de
+ * entrada de un vuelo (`isGiven`) son el problema, no la respuesta, y lo mismo la identificación,
+ * la TAS del plan y la ruta. La strip del sector siguiente sí se valida entera, porque su primer
+ * punto es el de transferencia y se calcula. Son las mismas casillas que corrige el modo prueba
+ * (exam.ts): hora, nivel y velocidad de cada punto.
  */
 export function referenceFor(flight: Flight, sector: number, cell: StripCell): Reference | null {
   const legs = stripLegs(flight, sector);
-  if (cell.field === 'time') {
-    const leg = legs.find((l) => l.fix === cell.fix);
-    if (leg === undefined || isGiven(leg.seq)) return null;
-    return { kind: 'time', minutes: normalize(leg.revisedEto ?? leg.eto) };
-  }
+  // Sin fix, el nivel es el de la casilla de entrada de la strip.
+  const leg =
+    cell.field === 'level' && cell.fix === undefined ? legs[0] : legs.find((l) => l.fix === cell.fix);
+  if (leg === undefined || isGiven(leg.seq)) return null;
+  if (cell.field === 'time') return { kind: 'time', minutes: normalize(leg.revisedEto ?? leg.eto) };
   if (cell.field === 'level') {
-    const entry = legs[0];
-    if (entry === undefined || isGiven(entry.seq) || entry.levelFt === null) return null;
+    if (leg.levelFt === null) return null;
     // Un nivel sin restricción publicada en su fix es interpolado: decide el instructor (exam.ts).
-    return { kind: 'level', ft: entry.levelFt, assumed: entry.restriction === null };
+    return { kind: 'level', ft: leg.levelFt, assumed: leg.restriction === null };
   }
+  if (cell.field === 'gs') return { kind: 'speed', kt: leg.gsKt };
   return null;
+}
+
+/** Los fixes de una strip que el alumno calcula: los que se editan con doble clic. */
+export function editableFixes(flight: Flight, sector: number): readonly string[] {
+  return stripLegs(flight, sector)
+    .filter((leg) => !isGiven(leg.seq))
+    .map((leg) => leg.fix);
 }
 
 const MINUTES_PER_DAY = 24 * 60;
@@ -524,6 +549,60 @@ export function parseLevelAnswer(text: string): number | null {
   return n * 100;
 }
 
+/** Una velocidad dicha por el alumno, en nudos: «250», «250 kt» o «N0250». */
+export function parseSpeedAnswer(text: string): number | null {
+  const m = text.trim().toUpperCase().replace(/\s/g, '').match(/^N?(\d{2,4})(KT|KTS)?$/);
+  return m === null ? null : Number(m[1]);
+}
+
+/**
+ * Lo que acepta cada casilla al escribir. Se filtra tecla a tecla (y al pegar): una letra en una
+ * velocidad o una hora con cinco cifras no llegan nunca a la strip. Todo va en mayúsculas, como se
+ * escribe en la ficha.
+ */
+export interface FieldInput {
+  /** Un carácter permitido. Sin la bandera `g`, que haría que `test` recuerde la última posición. */
+  readonly allowed: RegExp;
+  readonly maxLength: number;
+  /** Teclado numérico en tabletas. */
+  readonly numeric: boolean;
+}
+
+const DIGITS = /[0-9]/;
+const LETTERS_DIGITS = /[A-Z0-9]/;
+
+export const FIELD_INPUT: Readonly<Record<StripCell['field'], FieldInput>> = {
+  // «1136» o solo los minutos, «36»: los dos puntos se descartan.
+  time: { allowed: DIGITS, maxLength: 4, numeric: true },
+  // «240» es FL240 y «5000», pies (parseLevelAnswer).
+  level: { allowed: DIGITS, maxLength: 5, numeric: true },
+  gs: { allowed: DIGITS, maxLength: 3, numeric: true },
+  tas: { allowed: DIGITS, maxLength: 4, numeric: true },
+  // El código SSR es octal: solo del 0 al 7.
+  ssr: { allowed: /[0-7]/, maxLength: 4, numeric: true },
+  callsign: { allowed: LETTERS_DIGITS, maxLength: 7, numeric: false },
+  type: { allowed: LETTERS_DIGITS, maxLength: 4, numeric: false },
+  adep: { allowed: /[A-Z]/, maxLength: 4, numeric: false },
+  ades: { allowed: /[A-Z]/, maxLength: 4, numeric: false },
+  fix: { allowed: LETTERS_DIGITS, maxLength: 5, numeric: false },
+  // Una aproximación o un tramo agregado: «IY17L», «DCT UGOLA».
+  route: { allowed: /[A-Z0-9 /]/, maxLength: 24, numeric: false },
+};
+
+/** Deja solo lo que la casilla acepta, en mayúsculas y hasta su largo. */
+export function sanitizeInput(spec: FieldInput, text: string): string {
+  return [...text.toUpperCase()]
+    .filter((ch) => spec.allowed.test(ch))
+    .join('')
+    .slice(0, spec.maxLength);
+}
+
+/** La cabecera de la corrida: el QNH son cuatro cifras y el TL, «FL110» o «110». */
+export const HEADER_INPUT = {
+  qnh: { allowed: DIGITS, maxLength: 4, numeric: true },
+  transitionLevel: { allowed: LETTERS_DIGITS, maxLength: 5, numeric: false },
+} as const satisfies Record<string, FieldInput>;
+
 export interface Validation {
   readonly verdict: 'CORRECT' | 'OUT_OF_TOLERANCE' | 'UNREADABLE';
   /** Cuánto se desvía, en minutos o en pies. 0 si no se entiende. */
@@ -533,8 +612,20 @@ export interface Validation {
   readonly assumed: boolean;
 }
 
-/** Misma tolerancia que el modo prueba (DEFAULT_TOLERANCE): 1 min y 100 ft. */
+/** Misma tolerancia que el modo prueba (DEFAULT_TOLERANCE): 1 min, 100 ft y 10 kt. */
 export function validate(reference: Reference, text: string): Validation {
+  if (reference.kind === 'speed') {
+    const expected = String(reference.kt);
+    const answer = parseSpeedAnswer(text);
+    if (answer === null) return { verdict: 'UNREADABLE', delta: 0, expected, assumed: false };
+    const delta = answer - reference.kt;
+    return {
+      verdict: Math.abs(delta) <= DEFAULT_TOLERANCE.gsKt ? 'CORRECT' : 'OUT_OF_TOLERANCE',
+      delta,
+      expected,
+      assumed: false,
+    };
+  }
   if (reference.kind === 'time') {
     const expected = formatHhmm(reference.minutes);
     const answer = parseTimeAnswer(text, reference.minutes);
@@ -559,6 +650,22 @@ export function validate(reference: Reference, text: string): Validation {
     expected,
     assumed: reference.assumed,
   };
+}
+
+// --------------------------------------------------------------------------- reloj
+
+/**
+ * La hora del reloj del tablero, en minutos. Es fija: la cambia el instructor con las flechas, no
+ * corre sola. Si la cabecera trae algo que no es una hora, vale la de inicio del ejercicio.
+ */
+export function clockMinutes(board: Board, scenario: Scenario): UtcMinutes {
+  return parseClock(board.header.clock) ?? scenario.startTime;
+}
+
+/** 692 → «11:32», como se escribe en la cabecera de la planilla. */
+export function formatClock(minutes: UtcMinutes): string {
+  const text = formatHhmm(minutes);
+  return `${text.slice(0, 2)}:${text.slice(2)}`;
 }
 
 // ------------------------------------------------------------------------ historial

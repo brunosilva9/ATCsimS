@@ -152,6 +152,125 @@
   color: var(--rule-thin);
 }
 
+/* La velocidad se revisa como el nivel: lo nuevo va debajo de lo anterior. */
+.gs {
+  flex-direction: column;
+  align-content: center;
+}
+
+/*
+ * El fix donde debería estar el vuelo a la hora del reloj: fondo verde claro y una barra abajo,
+ * para que se vea desde el fondo de la sala sin tapar el nombre del punto.
+ */
+.atClock,
+.atClock:hover {
+  background: color-mix(in srgb, var(--ink-ok) 16%, var(--paper));
+  box-shadow: inset 0 -3px 0 var(--ink-ok);
+}
+
+.atClock.selected {
+  box-shadow:
+    inset 0 0 0 2px var(--brand),
+    inset 0 -3px 0 var(--ink-ok);
+}
+
+/* ------------------------------------------------------ hora, nivel y velocidad de un fix */
+
+/* La hora arriba y, si el alumno los dijo, el nivel y la velocidad en una fila cada uno. */
+.fixStack {
+  display: flex;
+  flex-direction: column;
+  align-self: stretch;
+  width: 100%;
+}
+
+.lineSlot {
+  display: flex;
+  border-top: 1px dotted var(--rule-thin);
+}
+
+.fixStack .line {
+  flex: 1 1 auto;
+  flex-direction: row;
+  flex-wrap: wrap;
+  justify-content: flex-start;
+  align-items: center;
+  gap: 0 3px;
+  min-height: 18px;
+  padding: 0 2px;
+  font-size: 12px;
+}
+
+/* La letra de la fila, como en la ficha de prueba (H, N, V). */
+.lineTag,
+.rowTag {
+  flex: 0 0 auto;
+  width: 9px;
+  font-size: 8px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: var(--rule-thin);
+}
+
+.lineValue {
+  font-family: var(--font-data);
+  font-variant-numeric: tabular-nums;
+}
+
+.line .written {
+  font-size: 12px;
+}
+
+.line .ok,
+.line .bad,
+.line .unreadable {
+  font-size: 14px;
+}
+
+/* Las tres casillas de la ficha de prueba, abiertas sobre la hora del fix. */
+.editor {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 1px;
+  align-self: stretch;
+  width: 100%;
+  padding: 2px 3px;
+  background: color-mix(in srgb, var(--pen) 6%, var(--paper));
+  box-shadow: inset 0 0 0 2px var(--pen);
+}
+
+.editRow {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.editInput {
+  font: inherit;
+  font-family: var(--font-data);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  width: 100%;
+  min-width: 0;
+  padding: 1px 2px;
+  color: var(--pen);
+  background: var(--paper);
+  border: 0;
+  border-bottom: 1px solid var(--rule-thin);
+  border-radius: 0;
+}
+
+.editInput::placeholder {
+  color: var(--rule-thin);
+  font-size: 10px;
+}
+
+.editInput:focus {
+  outline: 2px solid var(--pen);
+  outline-offset: -1px;
+}
+
 .srOnly {
   position: absolute;
   width: 1px;

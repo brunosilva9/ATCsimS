@@ -12,20 +12,27 @@ import type { Scenario } from '@brunosilva9/atcsims-core';
 import { findProcedure, holdings, performance } from '@brunosilva9/atcsims-navdata';
 
 import {
+  FIELD_INPUT,
   HISTORY_LIMIT,
   cellView,
+  clockMinutes,
   commit,
+  currentAnswer,
+  editableFixes,
+  formatClock,
   historyOf,
   initialBoard,
   locate,
   orphanMarks,
   parseLevelAnswer,
+  parseSpeedAnswer,
   parseStored,
   parseTimeAnswer,
   reconcile,
   redo,
   reduce,
   referenceFor,
+  sanitizeInput,
   stripId,
   stripLegs,
   undo,
@@ -33,7 +40,9 @@ import {
   type Board,
   type Mark,
 } from '../src/clase/board.js';
-import { ClassStrip, describeValidation } from '../src/clase/ClassStrip.js';
+import { ClassStrip, cellLabel, describeValidation } from '../src/clase/ClassStrip.js';
+import { clockMark, describePosition } from '../src/clase/ClockPanel.js';
+import type { ClassStripProps } from '../src/clase/ClassStrip.js';
 import { buildSampleScenario } from '../src/scenarios/sample.js';
 
 const { scenario } = buildSampleScenario({ findProcedure, holdings, performance });
@@ -347,7 +356,7 @@ describe('ClassStrip', () => {
   const leg = stripLegs(flight, 0)[2]!;
   const cell = { field: 'time' as const, fix: leg.fix };
   // React separa con <!-- --> los textos contiguos al renderizar en servidor: no son parte del texto.
-  const render = (marks: readonly Mark[], showComputed: boolean) =>
+  const render = (marks: readonly Mark[], showComputed: boolean, extra: Partial<ClassStripProps> = {}) =>
     renderToString(
       createElement(ClassStrip, {
         flight,
@@ -357,6 +366,12 @@ describe('ClassStrip', () => {
         showComputed,
         selectedCell: null,
         onSelectCell: () => undefined,
+        clock: null,
+        editingFix: null,
+        onStartEdit: () => undefined,
+        onSaveFix: () => undefined,
+        onCancelEdit: () => undefined,
+        ...extra,
       })
     ).replaceAll('<!-- -->', '');
 
@@ -405,5 +420,167 @@ describe('ClassStrip', () => {
     expect(describeValidation(near, 'min', true)).toBe(
       'Coincide con el cálculo: 1111 (−1 min), dentro de la tolerancia.'
     );
+  });
+
+  it('el nivel y la velocidad del alumno van bajo la hora del fix, solo si se dijeron', () => {
+    const plain = render([], false);
+    expect(plain).not.toContain(`nivel en ${leg.fix}`);
+    const html = render(
+      [
+        mark({ stripId: strip, cell: { field: 'level', fix: leg.fix }, op: 'write', value: '999' }),
+        mark({ stripId: strip, cell: { field: 'gs', fix: leg.fix }, op: 'write', value: String(leg.gsKt) }),
+      ],
+      false
+    );
+    expect(html).toContain(`${flight.callsign}, nivel en ${leg.fix}, por calcular`);
+    expect(html).toContain(`${flight.callsign}, velocidad en ${leg.fix}, por calcular`);
+    expect(html).toContain('no coincide');
+    expect(html).toContain('correcto');
+  });
+
+  it('con doble clic, el fix abre H, N y V con lo último que dijo el alumno', () => {
+    const html = render(
+      [mark({ stripId: strip, cell: { field: 'gs', fix: leg.fix }, op: 'write', value: '280' })],
+      false,
+      { editingFix: leg.fix }
+    );
+    expect(html).toContain(`Respuesta del alumno en ${leg.fix}`);
+    expect(html).toContain(`Hora de ${flight.callsign} en ${leg.fix}`);
+    expect(html).toContain(`Nivel de ${flight.callsign} en ${leg.fix}`);
+    expect(html).toContain('value="280"');
+  });
+
+  it('marca el fix del reloj con su frase', () => {
+    const html = render([], true, { clock: { fix: leg.fix, note: `A las 11:32, sobre ${leg.fix}.` } });
+    expect(html).toContain('_atClock_');
+    expect(html).toContain(`A las 11:32, sobre ${leg.fix}.`);
+  });
+});
+
+describe('casillas H, N y V', () => {
+  const strip = stripId(flight.id, 0);
+  const legs = stripLegs(flight, 0);
+  const second = legs[1]!;
+
+  it('nivel y velocidad de un fix calculado se validan; los del punto de entrada, no', () => {
+    expect(referenceFor(flight, 0, { field: 'gs', fix: second.fix })).toEqual({ kind: 'speed', kt: second.gsKt });
+    const level = referenceFor(flight, 0, { field: 'level', fix: second.fix });
+    expect(level === null || level.kind === 'level').toBe(true);
+    expect(referenceFor(flight, 0, { field: 'gs', fix: legs[0]!.fix })).toBeNull();
+    expect(referenceFor(flight, 0, { field: 'level', fix: legs[0]!.fix })).toBeNull();
+    // La TAS del plan es dato del enunciado.
+    expect(referenceFor(flight, 0, { field: 'tas' })).toBeNull();
+  });
+
+  it('se editan los fixes que el alumno calcula, no el de entrada', () => {
+    expect(editableFixes(flight, 0)).toEqual(legs.slice(1).map((l) => l.fix));
+    if (flight.transferFix !== null) {
+      expect(editableFixes(flight, 1)[0]).toBe(flight.transferFix);
+    }
+  });
+
+  it('velocidades: 250, N0250 y 250 kt son lo mismo; tolerancia de 10 kt', () => {
+    expect(parseSpeedAnswer('250')).toBe(250);
+    expect(parseSpeedAnswer('N0250')).toBe(250);
+    expect(parseSpeedAnswer('250 kt')).toBe(250);
+    expect(parseSpeedAnswer('rápido')).toBeNull();
+    expect(validate({ kind: 'speed', kt: 250 }, '260').verdict).toBe('CORRECT');
+    expect(validate({ kind: 'speed', kt: 250 }, '261').verdict).toBe('OUT_OF_TOLERANCE');
+    expect(validate({ kind: 'speed', kt: 250 }, '').verdict).toBe('UNREADABLE');
+  });
+
+  it('las tres casillas se guardan en un solo paso de deshacer', () => {
+    const board = initialBoard(scenario);
+    let h = historyOf(board);
+    h = commit(h, {
+      type: 'marks',
+      marks: [
+        mark({ stripId: strip, cell: { field: 'time', fix: second.fix }, op: 'write', value: '1130' }),
+        mark({ stripId: strip, cell: { field: 'level', fix: second.fix }, op: 'write', value: '240' }),
+        mark({ stripId: strip, cell: { field: 'gs', fix: second.fix }, op: 'write', value: '300' }),
+      ],
+    });
+    expect(h.present.marks).toHaveLength(3);
+    expect(undo(h).present.marks).toHaveLength(0);
+    expect(commit(h, { type: 'marks', marks: [] })).toBe(h);
+  });
+
+  it('lo vigente de una casilla es lo último en azul sin tachar', () => {
+    const cell = { field: 'gs' as const, fix: second.fix };
+    const marks = [
+      mark({ stripId: strip, cell, op: 'write', value: '300' }),
+      mark({ stripId: strip, cell, op: 'write', value: '310' }),
+      mark({ stripId: strip, cell, op: 'write', value: '320', ink: 'red' }),
+    ];
+    // El rojo tacha el 310: lo vigente del alumno ya no hay.
+    expect(currentAnswer(marks, strip, cell)).toBe('');
+    expect(currentAnswer(marks.slice(0, 2), strip, cell)).toBe('310');
+    expect(currentAnswer([], strip, cell)).toBe('');
+  });
+
+  it('cada casilla acepta solo lo que pide', () => {
+    expect(sanitizeInput(FIELD_INPUT.gs, 'a2b50c9')).toBe('250');
+    expect(sanitizeInput(FIELD_INPUT.time, '11:36x')).toBe('1136');
+    expect(sanitizeInput(FIELD_INPUT.time, '113612')).toBe('1136');
+    expect(sanitizeInput(FIELD_INPUT.level, 'FL240')).toBe('240');
+    expect(sanitizeInput(FIELD_INPUT.ssr, '1289')).toBe('12');
+    expect(sanitizeInput(FIELD_INPUT.callsign, 'lan 715')).toBe('LAN715');
+    expect(sanitizeInput(FIELD_INPUT.route, 'dct ugola!')).toBe('DCT UGOLA');
+  });
+
+  it('el nombre de cada casilla dice el dato y el fix', () => {
+    expect(cellLabel({ field: 'time', fix: 'UGOLA' })).toBe('hora en UGOLA');
+    expect(cellLabel({ field: 'gs', fix: 'UGOLA' })).toBe('velocidad en UGOLA');
+    expect(cellLabel({ field: 'fix', fix: 'UGOLA' })).toBe('fix UGOLA');
+    expect(cellLabel({ field: 'level' })).toBe('nivel');
+  });
+});
+
+describe('reloj', () => {
+  it('la hora de la cabecera manda; si no se lee, vale la de inicio', () => {
+    const board = initialBoard(scenario);
+    expect(clockMinutes(board, scenario)).toBe(scenario.startTime);
+    expect(clockMinutes({ ...board, header: { ...board.header, clock: '11:32' } }, scenario)).toBe(692);
+    expect(clockMinutes({ ...board, header: { ...board.header, clock: 'mañana' } }, scenario)).toBe(
+      scenario.startTime
+    );
+    expect(formatClock(692)).toBe('11:32');
+    expect(formatClock(5)).toBe('00:05');
+  });
+
+  it('dice la posición en palabras, y el nivel interpolado se declara', () => {
+    const between = describePosition({
+      kind: 'between',
+      from: 'VULBI',
+      to: 'UGOLA',
+      toEto: 700,
+      distToGoNm: 12.46,
+      levelFt: 18000,
+      levelInterpolated: true,
+      gsKt: 320,
+    });
+    expect(between.where).toBe('VULBI → UGOLA');
+    expect(between.detail).toBe('faltan 12.5 NM · UGOLA a las 1140');
+    // Como en la strip: centenas de pies.
+    expect(between.level).toBe('180');
+    expect(between.levelInterpolated).toBe(true);
+    expect(between.gs).toBe('320 kt');
+    expect(describePosition({ kind: 'notYet', fix: 'VULBI', at: 690 }).where).toBe('Todavía no entra');
+    expect(describePosition(null).level).toBe('—');
+  });
+
+  it('marca en la strip el punto sobre el que está o al que se dirige; antes y después, ninguno', () => {
+    expect(clockMark({ kind: 'over', fix: 'UGOLA', levelFt: 24000, gsKt: 300 }, 692)).toEqual({
+      fix: 'UGOLA',
+      note: 'A las 11:32, sobre UGOLA.',
+    });
+    expect(
+      clockMark(
+        { kind: 'between', from: 'A', to: 'B', toEto: 700, distToGoNm: 3, levelFt: null, levelInterpolated: false, gsKt: 200 },
+        692
+      )?.fix
+    ).toBe('B');
+    expect(clockMark({ kind: 'past', fix: 'B', at: 600 }, 692)).toBeNull();
+    expect(clockMark({ kind: 'notYet', fix: 'A', at: 800 }, 692)).toBeNull();
   });
 });

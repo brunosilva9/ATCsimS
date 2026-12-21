@@ -7,8 +7,10 @@
 import type { Flight, FlightLeg } from '@brunosilva9/atcsims-core';
 
 /**
- * Las casillas de la strip. `fix` y `time` son el nombre y la hora de un punto, y van con su fix;
- * `level` es el nivel de entrada. El resto es la identificación y la ruta.
+ * Las casillas de la strip. `fix` y `time` son el nombre y la hora de un punto, y van con su fix.
+ * `level` sin fix es el nivel de entrada; con fix, el nivel sobre ese punto. `gs` es la velocidad
+ * sobre el suelo hasta un punto. Las dos últimas son las filas N y V de la ficha de prueba, que el
+ * modo clase escribe sobre la strip. El resto es la identificación y la ruta.
  */
 export type StripField =
   | 'callsign'
@@ -20,6 +22,7 @@ export type StripField =
   | 'fix'
   | 'time'
   | 'level'
+  | 'gs'
   | 'route';
 
 /**

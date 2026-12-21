@@ -8,8 +8,14 @@
  *     se ordenan arrastrando con el mouse o con Alt + flechas;
  *   - separadores y color de fondo;
  *   - tachar, escribir y marcar cualquier casilla. Lo escrito en azul es lo que dijo el alumno, y
- *     si es una hora o un nivel que calcula el motor, el sistema dice si coincide;
+ *     si es una hora, un nivel o una velocidad que calcula el motor, el sistema dice si coincide;
+ *   - con doble clic sobre un fix, las casillas H, N y V de la ficha de prueba;
+ *   - un reloj fijo, que el instructor pone a la hora de la que habla, y la posición, el nivel y la
+ *     velocidad que debería tener cada vuelo a esa hora;
  *   - notas en el margen, cabecera de la corrida, deshacer, pantalla completa y tamaño de letra.
+ *
+ * La bahía del sector actual va a la izquierda y el reloj a la derecha, con la del sector
+ * siguiente debajo.
  *
  * El tablero se guarda en este equipo, por ejercicio, mientras se trabaja: se puede preparar
  * antes de la clase y abrirlo en la sala. Nada de lo que se hace aquí cambia el ejercicio
@@ -27,18 +33,23 @@ import {
 } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 
-import { decodePayload } from '@brunosilva9/atcsims-core';
-import type { Flight, Scenario } from '@brunosilva9/atcsims-core';
+import { decodePayload, isGiven, normalize, positionAt } from '@brunosilva9/atcsims-core';
+import type { Flight, FlightPosition, Scenario, UtcMinutes } from '@brunosilva9/atcsims-core';
 
 import type { StripCell } from '../components/stripData.js';
 import { buildSampleScenario } from '../scenarios/sample.js';
 import { useBuildContext } from '../state/buildContext.js';
 import {
+  FIELD_INPUT,
   FILL_COLORS,
   FILL_LABEL,
   NOTE_PHRASES,
   cellView,
+  clockMinutes,
   commit,
+  currentAnswer,
+  editableFixes,
+  formatClock,
   historyOf,
   initialBoard,
   locate,
@@ -47,7 +58,9 @@ import {
   reconcile,
   redo,
   referenceFor,
+  sanitizeInput,
   storageKey,
+  stripLegs,
   undo,
   validate,
   type Bay,
@@ -60,7 +73,14 @@ import {
   type Mark,
   type Note,
 } from './board.js';
-import { ClassStrip, cellLabel, describeValidation, validationUnit } from './ClassStrip.js';
+import {
+  ClassStrip,
+  cellLabel,
+  describeValidation,
+  validationUnit,
+  type FixValues,
+} from './ClassStrip.js';
+import { ClockPanel, clockMark } from './ClockPanel.js';
 import { cx } from './cx.js';
 import styles from './ClassBoard.module.css';
 
@@ -69,7 +89,10 @@ type SeparatorItem = Extract<BoardItem, { kind: 'separator' }>;
 
 /** Lo que se ve, no lo que se enseña: no se deshace y vale para todos los ejercicios. */
 interface View {
-  /** Con las horas del sistema ocultas, el curso calcula y el instructor escribe lo que le dicen. */
+  /**
+   * Con el cálculo oculto, el curso calcula y el instructor escribe lo que le dicen: la strip no
+   * muestra las horas, niveles ni velocidades calculados, y el reloj no dice dónde está cada vuelo.
+   */
   readonly showComputed: boolean;
   readonly scale: number;
   readonly ink: Ink;
@@ -141,9 +164,31 @@ function groupBy<T>(items: readonly T[], key: (item: T) => string): Map<string, 
 }
 
 function placeholderFor(cell: StripCell): string {
-  if (cell.field === 'time') return 'hhmm o minutos';
-  if (cell.field === 'level') return '240, FL240 o 5000';
-  return 'texto';
+  switch (cell.field) {
+    case 'time':
+      return 'hhmm o minutos';
+    case 'level':
+      return 'FL (240) o pies';
+    case 'gs':
+    case 'tas':
+      return 'kt';
+    case 'ssr':
+      return 'código';
+    default:
+      return 'texto';
+  }
+}
+
+/** Las casillas que el alumno calcula en otros puntos: si esta no se valida, conviene decirlo. */
+const CALCULATED_FIELDS: ReadonlySet<StripCell['field']> = new Set(['time', 'level', 'gs', 'tas']);
+
+const FIX_FIELDS = ['time', 'level', 'gs'] as const;
+
+/** Si la casilla es del punto de entrada del vuelo, que es dato del enunciado (`isGiven`). */
+function isGivenCell(flight: Flight, sector: number, cell: StripCell): boolean {
+  const legs = stripLegs(flight, sector);
+  const leg = cell.fix === undefined ? legs[0] : legs.find((l) => l.fix === cell.fix);
+  return leg !== undefined && isGiven(leg.seq);
 }
 
 /** La puerta de entrada: el ejercicio llega en el enlace, igual que en /exercise y /print. */
@@ -180,6 +225,9 @@ interface DropTarget {
 
 type Selection = { readonly itemId: string; readonly cell: StripCell | null } | null;
 
+/** El fix con las casillas H, N y V abiertas. */
+type Editing = { readonly itemId: string; readonly fix: string } | null;
+
 function ClassBoardView({
   scenario,
   linkError,
@@ -201,7 +249,12 @@ function ClassBoardView({
   const [fullscreen, setFullscreen] = useState(false);
   const [writeDraft, setWriteDraft] = useState('');
   const [noteDraft, setNoteDraft] = useState('');
+  const [editing, setEditing] = useState<Editing>(null);
   const writeRef = useRef<HTMLInputElement>(null);
+  // El efecto que lleva el foco a la barra lo lee sin depender de él: con las casillas H, N y V
+  // abiertas, el foco es de ellas.
+  const editingRef = useRef<Editing>(null);
+  editingRef.current = editing;
 
   const act = (action: BoardAction, coalesceKey: string | null = null) =>
     setHistory((h) => commit(h, action, coalesceKey));
@@ -215,6 +268,26 @@ function ClassBoardView({
   const orphans = useMemo(() => orphanMarks(board, scenario), [board, scenario]);
 
   const items = useMemo(() => board.bays.flatMap((bay) => bay.items), [board.bays]);
+
+  const clock = clockMinutes(board, scenario);
+  const setClock = (minutes: UtcMinutes) =>
+    act({ type: 'header', patch: { clock: formatClock(normalize(minutes)) } }, 'cabecera:hora');
+  const positions = useMemo(
+    () => new Map<string, FlightPosition | null>(scenario.flights.map((f) => [f.id, positionAt(f, clock)])),
+    [scenario.flights, clock]
+  );
+  /** Cada vuelo una vez, en el orden en que aparece en el tablero. */
+  const positionRows = useMemo(() => {
+    const seen = new Set<string>();
+    const rows: { flight: Flight; position: FlightPosition | null }[] = [];
+    for (const item of items) {
+      const flight = item.kind === 'strip' ? flights.get(item.flightId) : undefined;
+      if (flight === undefined || seen.has(flight.id)) continue;
+      seen.add(flight.id);
+      rows.push({ flight, position: positions.get(flight.id) ?? null });
+    }
+    return rows;
+  }, [items, flights, positions]);
   const selectedItem =
     selection === null ? null : (items.find((item) => item.id === selection.itemId) ?? null);
   const selectedPlace = selectedItem === null ? null : locate(board, selectedItem.id);
@@ -252,7 +325,7 @@ function ClassBoardView({
     selection?.cell == null ? null : `${selection.itemId}|${selection.cell.field}|${selection.cell.fix ?? ''}`;
   useEffect(() => {
     setWriteDraft('');
-    if (selectedCellKey !== null) writeRef.current?.focus();
+    if (selectedCellKey !== null && editingRef.current === null) writeRef.current?.focus();
   }, [selectedCellKey]);
 
   // Tras mover con el teclado, el foco vuelve al asa de la strip, aunque haya cambiado de bahía.
@@ -320,6 +393,7 @@ function ClassBoardView({
     if (!window.confirm('¿Empezar de nuevo? Se quitan el orden, los colores, las marcas y las notas. Se puede deshacer.')) return;
     act({ type: 'reset', board: initialBoard(scenario) });
     setSelection(null);
+    setEditing(null);
   };
 
   // ------------------------------------------------------------- arrastrar y soltar
@@ -401,6 +475,16 @@ function ClassBoardView({
     };
   })();
 
+  /** Una hora, nivel o velocidad que no se valida: el punto de entrada o la TAS del plan. */
+  const selectedUnvalidated =
+    selectedStrip !== null &&
+    selectedFlight !== undefined &&
+    selectedCell !== null &&
+    CALCULATED_FIELDS.has(selectedCell.field) &&
+    referenceFor(selectedFlight, selectedStrip.sector, selectedCell) === null &&
+    // Un nivel sin restricción ni cálculo no es «dato»: simplemente no hay nivel.
+    (selectedCell.field === 'tas' || isGivenCell(selectedFlight, selectedStrip.sector, selectedCell));
+
   const markCell = (op: 'strike' | 'highlight') => {
     if (selectedStrip === null || selectedCell === null) return;
     act({
@@ -431,6 +515,37 @@ function ClassBoardView({
       },
     });
     setWriteDraft('');
+  };
+
+  const startEdit = (item: StripItem) => (fix: string) => {
+    setEditing({ itemId: item.id, fix });
+    setSelection({ itemId: item.id, cell: { field: 'time', fix } });
+  };
+
+  /**
+   * Guarda lo que se escribió en H, N y V de un fix, en un solo paso de deshacer. Solo lo que
+   * cambió: abrir y cerrar las casillas sin tocar nada no tacha la respuesta anterior. Con Enter
+   * se pasa al fix siguiente de la strip, como quien la lee de corrido.
+   */
+  const saveFix = (item: StripItem, flight: Flight) => (fix: string, values: FixValues, advance: boolean) => {
+    const stripMarks = marksByStrip.get(item.id) ?? EMPTY_MARKS;
+    const marks: Mark[] = [];
+    for (const field of FIX_FIELDS) {
+      const value = values[field].trim();
+      const cell: StripCell = { field, fix };
+      if (value === '' || value === currentAnswer(stripMarks, item.id, cell)) continue;
+      // Es la respuesta del alumno junto al cálculo, no una corrección de lo impreso: no lo tacha.
+      marks.push({ id: newId('marca'), stripId: item.id, cell, op: 'write', ink: 'pen', value, overOriginal: false });
+    }
+    act({ type: 'marks', marks });
+    const fixes = editableFixes(flight, item.sector);
+    const next = advance ? fixes[fixes.indexOf(fix) + 1] : undefined;
+    if (next === undefined) {
+      setEditing(null);
+      return;
+    }
+    setEditing({ itemId: item.id, fix: next });
+    setSelection({ itemId: item.id, cell: { field: 'time', fix: next } });
   };
 
   const addNote = (text: string) => {
@@ -555,8 +670,12 @@ function ClassBoardView({
                 className={cx(styles.writeInput, view.ink === 'red' ? styles.writeRed : styles.writePen)}
                 value={writeDraft}
                 placeholder={placeholderFor(selectedCell)}
+                inputMode={FIELD_INPUT[selectedCell.field].numeric ? 'numeric' : 'text'}
+                maxLength={FIELD_INPUT[selectedCell.field].maxLength}
                 aria-label={`Escribir en ${cellLabel(selectedCell)}`}
-                onChange={(e) => setWriteDraft(e.target.value)}
+                // Solo lo que la casilla pide: cifras en una hora o una velocidad, y no más de
+                // las que caben.
+                onChange={(e) => setWriteDraft(sanitizeInput(FIELD_INPUT[selectedCell.field], e.target.value))}
               />
               <button type="submit" className={styles.button} disabled={writeDraft.trim() === ''}>
                 Escribir
@@ -585,6 +704,10 @@ function ClassBoardView({
         ) : (
           <p className={styles.hint}>Elija una casilla de la strip para escribir, tachar o marcar.</p>
         )}
+
+        {selectedUnvalidated ? (
+          <p className={styles.hint}>Dato del enunciado: se escribe, pero no se valida.</p>
+        ) : null}
 
         {selectedAnswer !== null ? (
           <p
@@ -710,6 +833,11 @@ function ClassBoardView({
             showComputed={view.showComputed}
             selectedCell={selected ? (selection?.cell ?? null) : null}
             onSelectCell={(cell) => setSelection({ itemId: item.id, cell })}
+            clock={view.showComputed ? clockMark(positions.get(flight.id) ?? null, clock) : null}
+            editingFix={editing?.itemId === item.id ? editing.fix : null}
+            onStartEdit={startEdit(item)}
+            onSaveFix={saveFix(item, flight)}
+            onCancelEdit={() => setEditing(null)}
           />
         </div>
         {notes.length > 0 ? (
@@ -755,6 +883,49 @@ function ClassBoardView({
   const visibleBays =
     view.bays === 'all' ? board.bays : board.bays.filter((_, i) => i === view.bays);
 
+  const bayView = (bay: Bay) => (
+    <section key={bay.id} className={styles.bay} aria-labelledby={`${bay.id}-titulo`}>
+      <div className={styles.bayHead}>
+        <h2 id={`${bay.id}-titulo`} className={styles.bayTitle}>
+          {bay.title}
+        </h2>
+        <button
+          type="button"
+          className={styles.bayAction}
+          onClick={() => {
+            const id = newId('separador');
+            act({ type: 'addSeparator', id, bayId: bay.id });
+            setSelection({ itemId: id, cell: null });
+          }}
+        >
+          + Separador
+        </button>
+      </div>
+      <ol
+        className={cx(styles.items, dragId !== null && styles.itemsDragging)}
+        onDragOver={overBay(bay)}
+        onDrop={dropOnBay(bay)}
+      >
+        {bay.items.map((item, index) => (
+          <Fragment key={item.id}>
+            {showDropAt(bay, index) ? <li className={styles.dropLine} aria-hidden="true" /> : null}
+            <li
+              data-board-item={item.id}
+              data-index={index}
+              className={cx(styles.item, dragId === item.id && styles.itemDragging)}
+            >
+              {item.kind === 'strip' ? stripRow(item) : separatorRow(item)}
+            </li>
+          </Fragment>
+        ))}
+        {showDropAt(bay, bay.items.length) ? (
+          <li className={styles.dropLine} aria-hidden="true" />
+        ) : null}
+        {bay.items.length === 0 ? <li className={styles.emptyBay}>Arrastre aquí una strip.</li> : null}
+      </ol>
+    </section>
+  );
+
   return (
     <div className={styles.page}>
       <header className={styles.top}>
@@ -793,10 +964,10 @@ function ClassBoardView({
               type="button"
               className={cx(styles.button, view.showComputed && styles.buttonOn)}
               aria-pressed={view.showComputed}
-              title="Ocultas, el curso calcula y usted escribe lo que dicen. A la vista, se corrige."
+              title="Oculto, el curso calcula y usted escribe lo que dicen. A la vista, se corrige: horas, niveles, velocidades y la posición de cada vuelo a la hora del reloj."
               onClick={() => setView((v) => ({ ...v, showComputed: !v.showComputed }))}
             >
-              {view.showComputed ? 'Horas del sistema a la vista' : 'Horas del sistema ocultas'}
+              {view.showComputed ? 'Cálculo del sistema a la vista' : 'Cálculo del sistema oculto'}
             </button>
             <label className={styles.inline}>
               <span className={styles.toolLabel}>Bahías</span>
@@ -851,8 +1022,9 @@ function ClassBoardView({
         <div className={styles.toolbar} role="toolbar" aria-label="Acciones sobre lo elegido">
           {stripTools ?? separatorTools ?? (
             <p className={styles.hint}>
-              Elija una casilla para escribir lo que dice el alumno, tacharla o marcarla. Arrastre
-              una strip por su asa (⠿) para ordenarla.
+              Elija una casilla para escribir lo que dice el alumno, tacharla o marcarla. Doble clic
+              en un fix abre su hora, nivel y velocidad. Arrastre una strip por su asa (⠿) para
+              ordenarla.
             </p>
           )}
         </div>
@@ -902,114 +1074,31 @@ function ClassBoardView({
         }}
       >
         <div className={styles.zoom} style={{ zoom: view.scale }}>
-          <div className={styles.runHeader} aria-label="Cabecera de la corrida">
-            <label className={styles.runCell}>
-              <span className={styles.runLabel}>Hora</span>
-              <input
-                className={cx(styles.runInput, styles.runClock)}
-                value={board.header.clock}
-                onChange={(e) => act({ type: 'header', patch: { clock: e.target.value } }, 'cabecera:hora')}
-              />
-            </label>
-            <label className={styles.runCell}>
-              <span className={styles.runLabel}>QNH</span>
-              <input
-                className={cx(styles.runInput, styles.runShort)}
-                value={board.header.qnh}
-                onChange={(e) => act({ type: 'header', patch: { qnh: e.target.value } }, 'cabecera:qnh')}
-              />
-            </label>
-            <label className={styles.runCell}>
-              <span className={styles.runLabel}>TL</span>
-              <input
-                className={cx(styles.runInput, styles.runShort)}
-                value={board.header.transitionLevel}
-                onChange={(e) =>
-                  act({ type: 'header', patch: { transitionLevel: e.target.value } }, 'cabecera:tl')
-                }
-              />
-            </label>
-            <div className={styles.runCell}>
-              <span className={styles.runLabel}>Met.</span>
-              <button
-                type="button"
-                className={styles.runToggle}
-                title="Cambiar entre VMC e IMC"
-                onClick={() =>
-                  act({ type: 'header', patch: { met: board.header.met === 'VMC' ? 'IMC' : 'VMC' } })
-                }
-              >
-                {board.header.met}
-              </button>
+          <div className={styles.layout}>
+            <div className={styles.column}>
+              {scenario.flights.length === 0 ? (
+                <p className={styles.empty}>
+                  El ejercicio no tiene vuelos calculados. Agregue tráfico en el editor y vuelva a
+                  abrir la clase.
+                </p>
+              ) : (
+                visibleBays.slice(0, 1).map(bayView)
+              )}
             </div>
-            <label className={cx(styles.runCell, styles.runWide)}>
-              <span className={styles.runLabel}>Frecuencias</span>
-              <input
-                className={styles.runInput}
-                value={board.header.frequencies}
-                placeholder="por escribir"
-                onChange={(e) =>
-                  act({ type: 'header', patch: { frequencies: e.target.value } }, 'cabecera:frecuencias')
-                }
+            <div className={styles.column}>
+              <ClockPanel
+                clock={clock}
+                start={scenario.startTime}
+                onClock={setClock}
+                header={board.header}
+                onHeader={(patch, key) => act({ type: 'header', patch }, key)}
+                rows={positionRows}
+                showComputed={view.showComputed}
+                onShowComputed={() => setView((v) => ({ ...v, showComputed: true }))}
               />
-            </label>
+              {scenario.flights.length === 0 ? null : visibleBays.slice(1).map(bayView)}
+            </div>
           </div>
-
-          {scenario.flights.length === 0 ? (
-            <p className={styles.empty}>
-              El ejercicio no tiene vuelos calculados. Agregue tráfico en el editor y vuelva a abrir
-              la clase.
-            </p>
-          ) : (
-            <div className={styles.bays}>
-              {visibleBays.map((bay) => (
-                <section key={bay.id} className={styles.bay} aria-labelledby={`${bay.id}-titulo`}>
-                  <div className={styles.bayHead}>
-                    <h2 id={`${bay.id}-titulo`} className={styles.bayTitle}>
-                      {bay.title}
-                    </h2>
-                    <button
-                      type="button"
-                      className={styles.bayAction}
-                      onClick={() => {
-                        const id = newId('separador');
-                        act({ type: 'addSeparator', id, bayId: bay.id });
-                        setSelection({ itemId: id, cell: null });
-                      }}
-                    >
-                      + Separador
-                    </button>
-                  </div>
-                  <ol
-                    className={cx(styles.items, dragId !== null && styles.itemsDragging)}
-                    onDragOver={overBay(bay)}
-                    onDrop={dropOnBay(bay)}
-                  >
-                    {bay.items.map((item, index) => (
-                      <Fragment key={item.id}>
-                        {showDropAt(bay, index) ? (
-                          <li className={styles.dropLine} aria-hidden="true" />
-                        ) : null}
-                        <li
-                          data-board-item={item.id}
-                          data-index={index}
-                          className={cx(styles.item, dragId === item.id && styles.itemDragging)}
-                        >
-                          {item.kind === 'strip' ? stripRow(item) : separatorRow(item)}
-                        </li>
-                      </Fragment>
-                    ))}
-                    {showDropAt(bay, bay.items.length) ? (
-                      <li className={styles.dropLine} aria-hidden="true" />
-                    ) : null}
-                    {bay.items.length === 0 ? (
-                      <li className={styles.emptyBay}>Arrastre aquí una strip.</li>
-                    ) : null}
-                  </ol>
-                </section>
-              ))}
-            </div>
-          )}
         </div>
       </main>
     </div>

@@ -1,6 +1,6 @@
 /*
  * El tablero del modo clase. Dos mundos, como el resto de la app: la barra de arriba es chrome y
- * sigue el tema; la hoja con la cabecera y las strips es papel, blanca en cualquier tema, porque es
+ * sigue el tema; la hoja con el reloj, la cabecera y las strips es papel, blanca en cualquier tema, porque es
  * lo que se proyecta y reemplaza a la planilla.
  */
 
@@ -66,12 +66,18 @@
   margin-left: auto;
 }
 
+/*
+ * Alto fijo, de dos filas: si creciera al elegir una casilla, las strips bajarían bajo el puntero
+ * y el segundo clic de un doble clic caería fuera del fix. Lo que no cabe se desplaza dentro.
+ */
 .toolbar {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
+  align-content: flex-start;
   gap: 8px 20px;
-  min-height: 36px;
+  height: 84px;
+  overflow-y: auto;
   padding-top: 8px;
   border-top: 1px solid var(--border);
 }
@@ -350,73 +356,6 @@
   --paper: var(--strip-fill-blue);
 }
 
-.runHeader {
-  display: inline-flex;
-  align-items: stretch;
-  margin-bottom: 20px;
-  border: 1.5px solid var(--rule);
-  font-family: var(--font-strip);
-}
-
-.runCell {
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  padding: 3px 10px;
-}
-
-.runCell + .runCell {
-  border-left: 1.5px solid var(--rule);
-}
-
-.runLabel {
-  font-size: 10px;
-  font-weight: 600;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--rule-thin);
-}
-
-.runInput,
-.runToggle {
-  padding: 0;
-  border: 0;
-  background: transparent;
-  color: var(--ink);
-  font-family: var(--font-data);
-  font-size: 18px;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-}
-
-.runInput {
-  width: 22ch;
-}
-
-.runInput::placeholder {
-  color: var(--rule-thin);
-  font-weight: 400;
-}
-
-.runClock {
-  width: 6ch;
-}
-
-.runShort {
-  width: 6ch;
-}
-
-.runWide .runInput {
-  width: 26ch;
-}
-
-.runToggle {
-  cursor: pointer;
-  text-align: left;
-}
-
-.runInput:focus-visible,
-.runToggle:focus-visible,
 .separatorLabel:focus-visible {
   outline: 2px solid var(--brand);
   outline-offset: 1px;
@@ -427,10 +366,21 @@
   color: var(--rule-thin);
 }
 
-.bays {
+/*
+ * A la izquierda la bahía del sector actual, con la strip entera; a la derecha el reloj y, debajo,
+ * la bahía del sector siguiente.
+ */
+.layout {
   display: flex;
   align-items: flex-start;
   gap: 40px;
+}
+
+.column {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  min-width: 360px;
 }
 
 .bay {

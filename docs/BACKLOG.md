@@ -804,10 +804,13 @@ siguiente.
    - las strips de los dos sectores en dos bahías, que se mueven con mouse o teclado;
    - separadores y color de fondo;
    - tachar y reescribir cualquier casilla, en tinta azul o roja;
-   - validar lo que dice el alumno: una hora o un nivel escrito se compara con el cálculo, con
-     las horas calculadas ocultas o a la vista;
+   - validar lo que dice el alumno: una hora, un nivel o una velocidad escritos se comparan con
+     el cálculo, oculto o a la vista;
+   - hora, nivel y velocidad de cada fix con doble clic, como en la ficha de prueba, y casillas
+     que aceptan solo su dato;
+   - reloj fijo con la posición, el nivel y la GS de cada vuelo a esa hora;
    - marcador y notas en el margen;
-   - cabecera con hora, QNH, nivel de transición, VMC y frecuencias;
+   - cabecera con QNH, nivel de transición, VMC y frecuencias;
    - deshacer, pantalla completa para proyector y guardado en el equipo.
 2. **Ayuda del sistema:** instruir con recálculo, mostrar cómo se calcula una hora y mostrar los
    conflictos cuando el instructor quiera.
@@ -828,7 +831,21 @@ con «Dar la clase» desde el editor y el banco. Solo lo ve un instructor o un a
 - las notas con las cuatro frases de la planilla, la cabecera, deshacer y rehacer, tamaño de
   letra, pantalla completa y guardado en el equipo por ejercicio.
 
-El modelo está en `apps/web/src/clase/board.ts`, con sus pruebas en `classBoard.test.ts`. Falta
+El mismo día, a pedido del usuario:
+
+- la bahía del sector actual pasó a la izquierda, con la strip entera, y a la derecha quedó un
+  reloj fijo con flechas. Debajo del reloj van la cabecera y una tabla con la posición de cada
+  vuelo a esa hora: el punto, la distancia al siguiente, el nivel (≈ si es interpolado) y la GS.
+  El punto se marca en verde en la strip. Lo calcula `positionAt` en core, con el tiempo exacto
+  de cada tramo;
+- con doble clic sobre un fix se abren las casillas H, N y V de la ficha de prueba. Enter pasa al
+  fix siguiente, y el nivel y la velocidad quedan bajo la hora, validados con 100 ft y 10 kt;
+- cada casilla acepta solo su dato: cifras en hora, nivel y velocidad, octal en el SSR y
+  mayúsculas en indicativos y fixes. La barra avisa cuando una casilla es dato del enunciado y no
+  se valida.
+
+El modelo está en `apps/web/src/clase/board.ts`, con sus pruebas en `classBoard.test.ts`; la
+posición a una hora, en `packages/core/src/position.ts`. Falta
 revisarlo con el ATC en un proyector antes de pasar a la etapa 2.
 
 **Criterios de aceptación.**
@@ -836,8 +853,10 @@ revisarlo con el ATC en un proyector antes de pasar a la etapa 2.
 - Desde un ejercicio del banco, el instructor reproduce en pantalla una corrida como `2RUN`: orden,
   colores, tachados, valores reescritos y notas.
 - Mover, tachar, reescribir y colorear funciona con mouse y teclado, y se puede deshacer.
-- Una hora o un nivel escrito en la casilla muestra si coincide con el cálculo, con la tolerancia
-  del modo prueba.
+- Una hora, un nivel o una velocidad escritos en la casilla muestran si coinciden con el cálculo,
+  con la tolerancia del modo prueba.
+- A una hora fijada en el reloj, el tablero dice dónde debería estar cada vuelo, con su nivel y
+  su GS, sin otro método que el de las horas de paso.
 - Las marcas no cambian el ejercicio guardado ni el cálculo del motor.
 - El ATC lo probó en un proyector y se lee desde el fondo de la sala.
 
