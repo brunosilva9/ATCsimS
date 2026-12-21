@@ -506,7 +506,7 @@ export function ScenarioEditor() {
             target="_blank"
             rel="noreferrer"
           >
-            Dar la clase
+            Training
           </a>
           <button
             type="button"

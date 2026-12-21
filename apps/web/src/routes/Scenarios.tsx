@@ -284,7 +284,7 @@ export function Scenarios() {
                     target="_blank"
                     rel="noreferrer"
                   >
-                    Dar la clase
+                    Training
                   </a>
                   <a
                     className={styles.link}

@@ -824,7 +824,7 @@ siguiente.
 4. Pruebas del modelo de marcas, del orden del tablero y de una marca sobre un fix recalculado.
 
 **Avance de la etapa 1.** El 21 de diciembre de 2026 quedó hecho el tablero en `/clase`, abierto
-con «Dar la clase» desde el editor y el banco. Solo lo ve un instructor o un admin. Tiene:
+con «Training» desde el editor y el banco. Solo lo ve un instructor o un admin. Tiene:
 
 - las dos bahías, con arrastre nativo, Alt + flechas, separadores y fondos;
 - tachar, escribir y marcar cualquier casilla. En hora, nivel, velocidad y SSR lo nuevo tacha lo
@@ -881,7 +881,8 @@ revisarlo con el ATC en un proyector antes de pasar a la etapa 2.
   escribe y el sistema lo valida.
 - Las corridas se preparan antes o se arman en clase: las dos.
 - Se proyecta con mouse: arrastre nativo del navegador, sin `@dnd-kit` ni trazo libre.
-- Nombre «Clase», en la ruta `/clase`.
+- En pantalla se llama «Training» (usuario, 21 de diciembre de 2026). La ruta sigue siendo
+  `/clase`, y el código y los documentos lo llaman modo clase.
 
 **Decisiones pendientes.**
 

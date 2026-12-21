@@ -82,7 +82,7 @@ colorear, anotar, la cabecera del tablero y guardar lo hecho.
 
 ### 4.1 Dónde vive
 
-Un botón **Dar la clase** en el editor y en el banco de ejercicios abre el tablero en una pestaña
+Un botón **Training** en el editor y en el banco de ejercicios abre el tablero en una pestaña
 nueva, a pantalla completa. Lo usa solo un instructor o un admin: el alumno no lo ve, y el
 ejercicio guardado no cambia.
 

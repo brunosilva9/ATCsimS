@@ -306,7 +306,7 @@ function ClassBoardView({
   const selectedPlace = selectedItem === null ? null : locate(board, selectedItem.id);
 
   useEffect(() => {
-    document.title = `Clase — ${scenario.name}`;
+    document.title = `Training — ${scenario.name}`;
   }, [scenario.name]);
 
   // Se guarda en cada cambio: si se cierra la pestaña a mitad de la clase, no se pierde nada.
@@ -1088,7 +1088,7 @@ function ClassBoardView({
               <Link to="/scenarios" className={styles.back}>
                 Banco
               </Link>{' '}
-              · Clase
+              · Training
             </p>
             <h1 className={styles.title}>{scenario.name}</h1>
           </div>
@@ -1189,8 +1189,8 @@ function ClassBoardView({
         </p>
       ) : isSample ? (
         <p className={styles.notice}>
-          Sin ejercicio en el enlace se abre el de ejemplo. Para dar la clase de otro, use «Dar la
-          clase» en el banco o en el editor.
+          Sin ejercicio en el enlace se abre el de ejemplo. Para abrir otro, use «Training» en el
+          banco o en el editor.
         </p>
       ) : null}
       {saveError !== null ? (
