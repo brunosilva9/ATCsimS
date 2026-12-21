@@ -11,7 +11,8 @@ import { levelLabel } from './stripData.js';
 import { useTelephony } from './OperatorsContext.js';
 import styles from './StripPrimitives.module.css';
 
-export type TimeTone = 'printed' | 'pen' | 'struck';
+/** `red` es la tinta del instructor, la de las correcciones (modo clase, N-26). */
+export type TimeTone = 'printed' | 'pen' | 'red' | 'struck';
 
 export { levelLabel } from './stripData.js';
 

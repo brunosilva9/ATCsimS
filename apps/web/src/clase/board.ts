@@ -1,0 +1,690 @@
+/**
+ * El tablero del modo clase (N-26, docs/PLAN_MODO_CLASE.md), sin dibujo.
+ *
+ * Es una capa sobre el ejercicio: el orden de las strips, sus colores, lo que se escribe y se
+ * tacha a mano y las notas del margen. Nada de esto toca el ejercicio ni el cálculo del motor;
+ * el tablero solo los lee para dibujar la strip y para validar lo que dice el alumno.
+ *
+ * Una marca apunta a su casilla por el dato y el fix, no por su posición en la strip: si una
+ * instrucción recalcula el vuelo (etapa 2), la marca sigue en su punto. Si el punto desaparece,
+ * la marca queda huérfana y se lista aparte (`orphanMarks`), en vez de perderse en silencio.
+ *
+ * Todo es inmutable: cada acción devuelve un tablero nuevo, y así deshacer es volver al anterior.
+ */
+
+import { DEFAULT_TOLERANCE, formatHhmm, isGiven, normalize } from '@brunosilva9/atcsims-core';
+import type { Flight, FlightLeg, Scenario } from '@brunosilva9/atcsims-core';
+
+import { levelLabel, sectorLegs, type StripCell } from '../components/stripData.js';
+
+// ------------------------------------------------------------------------------- tipos
+
+/** Fondos de strip y de separador. Por ahora sin significado fijo: lo define el ATC. */
+export type FillColor = 'gray' | 'yellow' | 'orange' | 'green' | 'blue';
+
+export const FILL_COLORS: readonly FillColor[] = ['gray', 'yellow', 'orange', 'green', 'blue'];
+
+export const FILL_LABEL: Readonly<Record<FillColor, string>> = {
+  gray: 'Gris',
+  yellow: 'Amarillo',
+  orange: 'Naranjo',
+  green: 'Verde',
+  blue: 'Celeste',
+};
+
+/**
+ * Azul es el lápiz del alumno: lo que escribe el instructor dictado por el alumno, y es lo que el
+ * sistema valida. Rojo es el instructor: correcciones e indicaciones, que no se validan.
+ */
+export type Ink = 'pen' | 'red';
+
+export type BoardItem =
+  | {
+      readonly kind: 'strip';
+      readonly id: string;
+      readonly flightId: string;
+      /** 0 = el sector en que viene el vuelo; 1 = el siguiente. */
+      readonly sector: number;
+    }
+  | {
+      readonly kind: 'separator';
+      readonly id: string;
+      readonly color: FillColor;
+      readonly label: string;
+    };
+
+export interface Bay {
+  readonly id: string;
+  readonly title: string;
+  readonly items: readonly BoardItem[];
+}
+
+export type MarkOp = 'strike' | 'write' | 'highlight';
+
+export interface Mark {
+  readonly id: string;
+  readonly stripId: string;
+  readonly cell: StripCell;
+  readonly op: MarkOp;
+  readonly ink: Ink;
+  /** Lo escrito, solo en `write`. */
+  readonly value?: string;
+  /**
+   * Solo en `write`, en las casillas que se reemplazan (`REPLACING_FIELDS`): si el valor impreso
+   * estaba a la vista al escribir, queda tachado, como en papel. Si estaba oculto (el curso
+   * calcula), no: la casilla estaba en blanco.
+   */
+  readonly overOriginal?: boolean;
+}
+
+export interface Note {
+  readonly id: string;
+  readonly stripId: string;
+  readonly text: string;
+}
+
+/** La cabecera de la corrida, como la fila de arriba de la planilla: texto libre del instructor. */
+export interface BoardHeader {
+  readonly clock: string;
+  readonly qnh: string;
+  readonly transitionLevel: string;
+  readonly met: 'VMC' | 'IMC';
+  readonly frequencies: string;
+}
+
+export interface Board {
+  readonly version: 1;
+  readonly scenarioId: string;
+  readonly bays: readonly Bay[];
+  readonly fills: Readonly<Record<string, FillColor>>;
+  readonly marks: readonly Mark[];
+  readonly notes: readonly Note[];
+  readonly header: BoardHeader;
+}
+
+/** Las bahías con que arranca un tablero. El modelo admite más, una por sector. */
+export const SECTOR_TITLES: readonly string[] = ['Sector actual', 'Sector siguiente'];
+
+/**
+ * Frases de la planilla para el margen (`2RUN` y `5RUN`). El ATC dirá cuáles más quiere tener
+ * a mano (PLAN_MODO_CLASE.md §7).
+ */
+export const NOTE_PHRASES: readonly string[] = [
+  'PEDIR: PREGUNTAR ESTIMADA, POSICIÓN, NIVEL',
+  'NOTIFIQUE: DEJANDO',
+  'LÍMITE / RUTA / NIVEL',
+  'VELOCI / AJUSTAR',
+];
+
+// ------------------------------------------------------------------- strips y sectores
+
+export function stripId(flightId: string, sector: number): string {
+  return `${flightId}@${sector}`;
+}
+
+/**
+ * Qué tramo del plan va en la strip de cada sector. El sector en que viene llega hasta el fix de
+ * transferencia y el siguiente parte de él, como las dos strips de LAN715 en `2RUN` (VULBI → UGOLA
+ * y UGOLA → TEGEB). Sin fix de transferencia, la strip lleva el plan entero.
+ */
+export function sectorRange(flight: Flight, sector: number): { fromFix?: string; toFix?: string } {
+  if (flight.transferFix === null) return {};
+  return sector === 0 ? { toFix: flight.transferFix } : { fromFix: flight.transferFix };
+}
+
+export function stripLegs(flight: Flight, sector: number): readonly FlightLeg[] {
+  const range = sectorRange(flight, sector);
+  return sectorLegs(flight, range.fromFix, range.toFix);
+}
+
+function headerFrom(scenario: Scenario): BoardHeader {
+  const clock = formatHhmm(scenario.startTime);
+  return {
+    clock: `${clock.slice(0, 2)}:${clock.slice(2)}`,
+    qnh: String(scenario.weather.qnhHpa),
+    transitionLevel: scenario.weather.transitionLevel,
+    met: scenario.weather.vmc ? 'VMC' : 'IMC',
+    // El ejercicio no trae frecuencias: las escribe el instructor.
+    frequencies: '',
+  };
+}
+
+export function initialBoard(scenario: Scenario): Board {
+  return {
+    version: 1,
+    scenarioId: scenario.id,
+    bays: SECTOR_TITLES.map((title, sector) => ({
+      id: `bahia-${sector}`,
+      title,
+      items: scenario.flights.map((flight) => ({
+        kind: 'strip' as const,
+        id: stripId(flight.id, sector),
+        flightId: flight.id,
+        sector,
+      })),
+    })),
+    fills: {},
+    marks: [],
+    notes: [],
+    header: headerFrom(scenario),
+  };
+}
+
+/**
+ * Ajusta un tablero guardado al ejercicio de hoy, que pudo cambiar en el editor: se quitan las
+ * strips de vuelos que ya no están, con sus marcas, notas y colores, y los vuelos nuevos entran al
+ * final de su bahía. El orden y las marcas de los demás se conservan.
+ */
+export function reconcile(board: Board, scenario: Scenario): Board {
+  const flights = new Set(scenario.flights.map((f) => f.id));
+  const kept = board.bays.map((bay) => ({
+    ...bay,
+    items: bay.items.filter((item) => item.kind !== 'strip' || flights.has(item.flightId)),
+  }));
+  const present = new Set(kept.flatMap((bay) => bay.items.map((item) => item.id)));
+  const bays = kept.map((bay, sector) => {
+    if (sector >= SECTOR_TITLES.length) return bay;
+    const missing = scenario.flights
+      .filter((flight) => !present.has(stripId(flight.id, sector)))
+      .map((flight) => ({
+        kind: 'strip' as const,
+        id: stripId(flight.id, sector),
+        flightId: flight.id,
+        sector,
+      }));
+    return missing.length === 0 ? bay : { ...bay, items: [...bay.items, ...missing] };
+  });
+  const strips = new Set(
+    bays.flatMap((bay) => bay.items.filter((i) => i.kind === 'strip').map((i) => i.id))
+  );
+  return {
+    ...board,
+    scenarioId: scenario.id,
+    bays,
+    fills: Object.fromEntries(Object.entries(board.fills).filter(([id]) => strips.has(id))),
+    marks: board.marks.filter((m) => strips.has(m.stripId)),
+    notes: board.notes.filter((n) => strips.has(n.stripId)),
+  };
+}
+
+// ---------------------------------------------------------------------------- acciones
+
+export type BoardAction =
+  | { readonly type: 'move'; readonly itemId: string; readonly bayId: string; readonly index: number }
+  | { readonly type: 'nudge'; readonly itemId: string; readonly delta: -1 | 1 }
+  | { readonly type: 'shiftBay'; readonly itemId: string; readonly delta: -1 | 1 }
+  | { readonly type: 'addSeparator'; readonly id: string; readonly bayId: string }
+  | { readonly type: 'separatorColor'; readonly id: string; readonly color: FillColor }
+  | { readonly type: 'separatorLabel'; readonly id: string; readonly label: string }
+  | { readonly type: 'removeSeparator'; readonly id: string }
+  | { readonly type: 'fill'; readonly stripId: string; readonly color: FillColor | null }
+  | { readonly type: 'mark'; readonly mark: Mark }
+  | { readonly type: 'clearCell'; readonly stripId: string; readonly cell: StripCell }
+  | { readonly type: 'removeMarks'; readonly ids: readonly string[] }
+  | { readonly type: 'addNote'; readonly note: Note }
+  | { readonly type: 'removeNote'; readonly id: string }
+  | { readonly type: 'header'; readonly patch: Partial<BoardHeader> }
+  | { readonly type: 'reset'; readonly board: Board };
+
+export function locate(board: Board, itemId: string): { bay: number; index: number } | null {
+  for (let bay = 0; bay < board.bays.length; bay++) {
+    const index = board.bays[bay]!.items.findIndex((item) => item.id === itemId);
+    if (index >= 0) return { bay, index };
+  }
+  return null;
+}
+
+/**
+ * Lleva un ítem a una bahía y una posición. `index` es la posición en la lista tal como se ve
+ * antes de mover, que es lo que marca el puntero al soltar: dentro de la misma bahía, moverlo
+ * hacia abajo descuenta su propio lugar.
+ */
+function moveItem(board: Board, itemId: string, bayIndex: number, index: number): Board {
+  const from = locate(board, itemId);
+  const target = board.bays[bayIndex];
+  if (from === null || target === undefined) return board;
+  const item = board.bays[from.bay]!.items[from.index]!;
+  const sameBay = from.bay === bayIndex;
+  let at = sameBay && from.index < index ? index - 1 : index;
+  at = Math.max(0, Math.min(at, sameBay ? target.items.length - 1 : target.items.length));
+  if (sameBay && at === from.index) return board;
+  const bays = board.bays.map((bay) => ({
+    ...bay,
+    items: bay.items.filter((i) => i.id !== itemId),
+  }));
+  const items = [...bays[bayIndex]!.items];
+  items.splice(at, 0, item);
+  bays[bayIndex] = { ...bays[bayIndex]!, items };
+  return { ...board, bays };
+}
+
+function mapSeparator(
+  board: Board,
+  id: string,
+  change: (item: Extract<BoardItem, { kind: 'separator' }>) => BoardItem
+): Board {
+  let changed = false;
+  const bays = board.bays.map((bay) => ({
+    ...bay,
+    items: bay.items.map((item) => {
+      if (item.kind !== 'separator' || item.id !== id) return item;
+      const next = change(item);
+      if (next !== item) changed = true;
+      return next;
+    }),
+  }));
+  return changed ? { ...board, bays } : board;
+}
+
+export function reduce(board: Board, action: BoardAction): Board {
+  switch (action.type) {
+    case 'move': {
+      const bay = board.bays.findIndex((b) => b.id === action.bayId);
+      return bay < 0 ? board : moveItem(board, action.itemId, bay, action.index);
+    }
+    case 'nudge': {
+      const from = locate(board, action.itemId);
+      if (from === null) return board;
+      // Bajar uno es soltarlo dos lugares más abajo en la lista que se ve (descuenta el suyo).
+      const index = action.delta < 0 ? from.index - 1 : from.index + 2;
+      if (index < 0 || index > board.bays[from.bay]!.items.length) return board;
+      return moveItem(board, action.itemId, from.bay, index);
+    }
+    case 'shiftBay': {
+      const from = locate(board, action.itemId);
+      if (from === null) return board;
+      const bay = from.bay + action.delta;
+      if (bay < 0 || bay >= board.bays.length) return board;
+      return moveItem(board, action.itemId, bay, from.index);
+    }
+    case 'addSeparator': {
+      const bay = board.bays.findIndex((b) => b.id === action.bayId);
+      if (bay < 0) return board;
+      const separator: BoardItem = { kind: 'separator', id: action.id, color: 'blue', label: '' };
+      const bays = [...board.bays];
+      bays[bay] = { ...bays[bay]!, items: [...bays[bay]!.items, separator] };
+      return { ...board, bays };
+    }
+    case 'separatorColor':
+      return mapSeparator(board, action.id, (item) =>
+        item.color === action.color ? item : { ...item, color: action.color }
+      );
+    case 'separatorLabel':
+      return mapSeparator(board, action.id, (item) =>
+        item.label === action.label ? item : { ...item, label: action.label }
+      );
+    case 'removeSeparator': {
+      if (locate(board, action.id) === null) return board;
+      return {
+        ...board,
+        bays: board.bays.map((bay) => ({
+          ...bay,
+          items: bay.items.filter((item) => item.kind !== 'separator' || item.id !== action.id),
+        })),
+      };
+    }
+    case 'fill': {
+      const current = board.fills[action.stripId] ?? null;
+      if (current === action.color) return board;
+      const { [action.stripId]: _removed, ...rest } = board.fills;
+      return { ...board, fills: action.color === null ? rest : { ...rest, [action.stripId]: action.color } };
+    }
+    case 'mark':
+      return { ...board, marks: [...board.marks, action.mark] };
+    case 'clearCell': {
+      const marks = board.marks.filter(
+        (m) => m.stripId !== action.stripId || !sameCell(m.cell, action.cell)
+      );
+      return marks.length === board.marks.length ? board : { ...board, marks };
+    }
+    case 'removeMarks': {
+      const ids = new Set(action.ids);
+      const marks = board.marks.filter((m) => !ids.has(m.id));
+      return marks.length === board.marks.length ? board : { ...board, marks };
+    }
+    case 'addNote':
+      return action.note.text.trim() === ''
+        ? board
+        : { ...board, notes: [...board.notes, { ...action.note, text: action.note.text.trim() }] };
+    case 'removeNote': {
+      const notes = board.notes.filter((n) => n.id !== action.id);
+      return notes.length === board.notes.length ? board : { ...board, notes };
+    }
+    case 'header': {
+      const header = { ...board.header, ...action.patch };
+      const same = (Object.keys(header) as (keyof BoardHeader)[]).every(
+        (key) => header[key] === board.header[key]
+      );
+      return same ? board : { ...board, header };
+    }
+    case 'reset':
+      return action.board;
+  }
+}
+
+// ------------------------------------------------------------------------ casillas
+
+export function sameCell(a: StripCell, b: StripCell): boolean {
+  return a.field === b.field && (a.fix ?? null) === (b.fix ?? null);
+}
+
+export interface WrittenValue {
+  readonly markId: string;
+  readonly value: string;
+  readonly ink: Ink;
+  readonly struck: boolean;
+}
+
+/** Cómo se ve una casilla después de sus marcas, en el orden en que se hicieron. */
+export interface CellView {
+  readonly originalStruck: boolean;
+  readonly highlighted: boolean;
+  readonly written: readonly WrittenValue[];
+  readonly marked: boolean;
+}
+
+/**
+ * Casillas cuyo valor se revisa: una hora, un nivel, una velocidad o un código nuevo reemplazan
+ * al anterior, que queda tachado. En las demás lo escrito se agrega, como la aproximación IY17L
+ * junto a la ruta en `2RUN`; si hay que tachar, se tacha aparte.
+ */
+export const REPLACING_FIELDS: ReadonlySet<StripCell['field']> = new Set([
+  'time',
+  'level',
+  'tas',
+  'ssr',
+]);
+
+/**
+ * Tachar tacha lo último que se lee en la casilla. En una casilla que se revisa, escribir tacha
+ * lo anterior, como en papel: el valor nuevo va al lado y el viejo sigue visible, cruzado. El
+ * marcador se pone y se saca.
+ */
+export function cellView(marks: readonly Mark[], stripIdValue: string, cell: StripCell): CellView {
+  const replaces = REPLACING_FIELDS.has(cell.field);
+  let originalStruck = false;
+  let highlighted = false;
+  let marked = false;
+  const written: { markId: string; value: string; ink: Ink; struck: boolean }[] = [];
+  for (const mark of marks) {
+    if (mark.stripId !== stripIdValue || !sameCell(mark.cell, cell)) continue;
+    marked = true;
+    const top = written[written.length - 1];
+    if (mark.op === 'highlight') {
+      highlighted = !highlighted;
+    } else if (mark.op === 'strike') {
+      if (top !== undefined) top.struck = true;
+      else originalStruck = true;
+    } else {
+      if (replaces && top !== undefined) top.struck = true;
+      else if (replaces && mark.overOriginal === true) originalStruck = true;
+      written.push({ markId: mark.id, value: mark.value ?? '', ink: mark.ink, struck: false });
+    }
+  }
+  return { originalStruck, highlighted, written, marked };
+}
+
+/**
+ * Marcas cuyo fix ya no está en su strip: el ejercicio cambió en el editor o, en la etapa 2, una
+ * instrucción (un directo) sacó el punto. No se borran solas: se listan para que el instructor
+ * decida.
+ */
+export function orphanMarks(board: Board, scenario: Scenario): readonly Mark[] {
+  const flights = new Map(scenario.flights.map((f) => [f.id, f]));
+  const strips = new Map(
+    board.bays.flatMap((bay) =>
+      bay.items.flatMap((item) => (item.kind === 'strip' ? [[item.id, item] as const] : []))
+    )
+  );
+  return board.marks.filter((mark) => {
+    if (mark.cell.fix === undefined) return false;
+    const strip = strips.get(mark.stripId);
+    const flight = strip === undefined ? undefined : flights.get(strip.flightId);
+    if (strip === undefined || flight === undefined) return true;
+    return !stripLegs(flight, strip.sector).some((leg) => leg.fix === mark.cell.fix);
+  });
+}
+
+// ------------------------------------------------------------------------- validar
+
+/** El valor que calcula el motor para una casilla, cuando es algo que el alumno calcula. */
+export type Reference =
+  | { readonly kind: 'time'; readonly minutes: number }
+  | { readonly kind: 'level'; readonly ft: number; readonly assumed: boolean };
+
+/**
+ * Lo que es dato del enunciado no se valida: la hora y el nivel del punto de entrada de un vuelo
+ * (`isGiven`) son el problema, no la respuesta. La strip del sector siguiente sí se valida
+ * entera, porque su primer punto es el de transferencia y su hora se calcula.
+ */
+export function referenceFor(flight: Flight, sector: number, cell: StripCell): Reference | null {
+  const legs = stripLegs(flight, sector);
+  if (cell.field === 'time') {
+    const leg = legs.find((l) => l.fix === cell.fix);
+    if (leg === undefined || isGiven(leg.seq)) return null;
+    return { kind: 'time', minutes: normalize(leg.revisedEto ?? leg.eto) };
+  }
+  if (cell.field === 'level') {
+    const entry = legs[0];
+    if (entry === undefined || isGiven(entry.seq) || entry.levelFt === null) return null;
+    // Un nivel sin restricción publicada en su fix es interpolado: decide el instructor (exam.ts).
+    return { kind: 'level', ft: entry.levelFt, assumed: entry.restriction === null };
+  }
+  return null;
+}
+
+const MINUTES_PER_DAY = 24 * 60;
+
+/** Diferencia con signo por el camino corto del reloj: 0001 contra 2359 es +2, no −1438. */
+function clockDelta(answer: number, expected: number): number {
+  const diff = (((answer - expected) % MINUTES_PER_DAY) + MINUTES_PER_DAY) % MINUTES_PER_DAY;
+  return diff > MINUTES_PER_DAY / 2 ? diff - MINUTES_PER_DAY : diff;
+}
+
+/** Una hora completa, en minutos: «1136», «11:36», «11.36» o «136». null si no lo es. */
+export function parseClock(text: string): number | null {
+  const t = text.trim();
+  const full = t.match(/^(\d{1,2})[:.h ](\d{2})$/) ?? t.match(/^(\d{1,2})(\d{2})$/);
+  if (full === null) return null;
+  const hours = Number(full[1]);
+  const minutes = Number(full[2]);
+  return hours > 23 || minutes > 59 ? null : hours * 60 + minutes;
+}
+
+/**
+ * Una hora dicha por el alumno, en minutos. Acepta la hora completa (`parseClock`) y también solo
+ * los minutos («36», «6»), porque así se dice en la frecuencia: se toma la hora más cercana a la
+ * calculada, para que «01» contra 1159 sea 1201 y no 1101.
+ */
+export function parseTimeAnswer(text: string, expected: number): number | null {
+  const t = text.trim();
+  if (/^\d{1,2}[:.h ]?\d{2}$/.test(t)) return parseClock(t);
+  const only = t.match(/^(\d{1,2})$/);
+  if (only === null) return null;
+  const minutes = Number(only[1]);
+  if (minutes > 59) return null;
+  const hour = Math.floor(normalize(expected) / 60);
+  const candidates = [hour - 1, hour, hour + 1].map((h) => normalize(h * 60 + minutes));
+  return candidates.reduce((best, c) =>
+    Math.abs(clockDelta(c, expected)) < Math.abs(clockDelta(best, expected)) ? c : best
+  );
+}
+
+/**
+ * Un nivel dicho por el alumno, en pies. «FL240», «F240» y «240» son niveles de vuelo; «5000» o
+ * «5000FT», pies; «A050», altitud en cientos de pies.
+ */
+export function parseLevelAnswer(text: string): number | null {
+  const t = text.trim().toUpperCase().replace(/[\s.]/g, '');
+  const m = t.match(/^(FL|F|A)?(\d{2,5})(FT)?$/);
+  if (m === null) return null;
+  const n = Number(m[2]);
+  if (m[1] === 'FL' || m[1] === 'F') return n * 100;
+  if (m[3] === 'FT' || n >= 1000) return n;
+  return n * 100;
+}
+
+export interface Validation {
+  readonly verdict: 'CORRECT' | 'OUT_OF_TOLERANCE' | 'UNREADABLE';
+  /** Cuánto se desvía, en minutos o en pies. 0 si no se entiende. */
+  readonly delta: number;
+  /** El valor calculado, como se escribe en la strip. */
+  readonly expected: string;
+  readonly assumed: boolean;
+}
+
+/** Misma tolerancia que el modo prueba (DEFAULT_TOLERANCE): 1 min y 100 ft. */
+export function validate(reference: Reference, text: string): Validation {
+  if (reference.kind === 'time') {
+    const expected = formatHhmm(reference.minutes);
+    const answer = parseTimeAnswer(text, reference.minutes);
+    if (answer === null) return { verdict: 'UNREADABLE', delta: 0, expected, assumed: false };
+    const delta = clockDelta(answer, reference.minutes);
+    return {
+      verdict: Math.abs(delta) <= DEFAULT_TOLERANCE.etoMin ? 'CORRECT' : 'OUT_OF_TOLERANCE',
+      delta,
+      expected,
+      assumed: false,
+    };
+  }
+  const expected = levelLabel(reference.ft);
+  const answer = parseLevelAnswer(text);
+  if (answer === null) {
+    return { verdict: 'UNREADABLE', delta: 0, expected, assumed: reference.assumed };
+  }
+  const delta = answer - reference.ft;
+  return {
+    verdict: Math.abs(delta) <= DEFAULT_TOLERANCE.levelFt ? 'CORRECT' : 'OUT_OF_TOLERANCE',
+    delta,
+    expected,
+    assumed: reference.assumed,
+  };
+}
+
+// ------------------------------------------------------------------------ historial
+
+export interface History {
+  readonly past: readonly Board[];
+  readonly present: Board;
+  readonly future: readonly Board[];
+  /** Clave de la última acción, para juntar en un solo paso lo que se escribe tecla a tecla. */
+  readonly lastKey: string | null;
+}
+
+export const HISTORY_LIMIT = 200;
+
+export function historyOf(board: Board): History {
+  return { past: [], present: board, future: [], lastKey: null };
+}
+
+/**
+ * Aplica una acción. Una que no cambia nada no ocupa un paso de deshacer. Las que llegan seguidas
+ * con la misma `coalesceKey` (escribir la hora en la cabecera) se deshacen juntas.
+ */
+export function commit(
+  history: History,
+  action: BoardAction,
+  coalesceKey: string | null = null
+): History {
+  const present = reduce(history.present, action);
+  if (present === history.present) return history;
+  if (coalesceKey !== null && coalesceKey === history.lastKey) {
+    return { ...history, present, future: [] };
+  }
+  return {
+    past: [...history.past, history.present].slice(-HISTORY_LIMIT),
+    present,
+    future: [],
+    lastKey: coalesceKey,
+  };
+}
+
+export function undo(history: History): History {
+  const previous = history.past[history.past.length - 1];
+  if (previous === undefined) return history;
+  return {
+    past: history.past.slice(0, -1),
+    present: previous,
+    future: [history.present, ...history.future],
+    lastKey: null,
+  };
+}
+
+export function redo(history: History): History {
+  const next = history.future[0];
+  if (next === undefined) return history;
+  return {
+    past: [...history.past, history.present],
+    present: next,
+    future: history.future.slice(1),
+    lastKey: null,
+  };
+}
+
+// ------------------------------------------------------------------------- guardado
+
+/** El tablero se guarda en el equipo, por ejercicio: así se prepara antes y se abre en la sala. */
+export function storageKey(scenarioId: string): string {
+  return `atcsims.clase.${scenarioId}`;
+}
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value);
+
+/**
+ * Lee un tablero guardado. Si no tiene la forma esperada (otra versión, un dato roto a mano),
+ * devuelve null y se arranca de cero: un tablero a medias es peor que uno limpio.
+ */
+export function parseStored(text: string | null): Board | null {
+  if (text === null) return null;
+  let value: unknown;
+  try {
+    value = JSON.parse(text);
+  } catch {
+    return null;
+  }
+  if (!isRecord(value) || value.version !== 1 || typeof value.scenarioId !== 'string') return null;
+  const { bays, marks, notes, fills, header } = value;
+  if (!Array.isArray(bays) || !Array.isArray(marks) || !Array.isArray(notes)) return null;
+  if (!isRecord(fills) || !isRecord(header)) return null;
+  const baysOk = bays.every(
+    (bay) =>
+      isRecord(bay) &&
+      typeof bay.id === 'string' &&
+      typeof bay.title === 'string' &&
+      Array.isArray(bay.items) &&
+      bay.items.every(
+        (item) =>
+          isRecord(item) &&
+          typeof item.id === 'string' &&
+          ((item.kind === 'strip' &&
+            typeof item.flightId === 'string' &&
+            typeof item.sector === 'number') ||
+            (item.kind === 'separator' &&
+              typeof item.label === 'string' &&
+              FILL_COLORS.includes(item.color as FillColor)))
+      )
+  );
+  const marksOk = marks.every(
+    (mark) =>
+      isRecord(mark) &&
+      typeof mark.id === 'string' &&
+      typeof mark.stripId === 'string' &&
+      isRecord(mark.cell) &&
+      typeof mark.cell.field === 'string' &&
+      (mark.op === 'strike' || mark.op === 'write' || mark.op === 'highlight') &&
+      (mark.ink === 'pen' || mark.ink === 'red')
+  );
+  const notesOk = notes.every(
+    (note) =>
+      isRecord(note) &&
+      typeof note.id === 'string' &&
+      typeof note.stripId === 'string' &&
+      typeof note.text === 'string'
+  );
+  const fillsOk = Object.values(fills).every((c) => FILL_COLORS.includes(c as FillColor));
+  const headerOk =
+    ['clock', 'qnh', 'transitionLevel', 'frequencies'].every((k) => typeof header[k] === 'string') &&
+    (header.met === 'VMC' || header.met === 'IMC');
+  return baysOk && marksOk && notesOk && fillsOk && headerOk ? (value as unknown as Board) : null;
+}

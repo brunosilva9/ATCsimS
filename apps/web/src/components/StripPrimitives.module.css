@@ -36,6 +36,11 @@
   cursor: help;
 }
 
+/** Escrito por el instructor en el modo clase: la tinta roja de las correcciones. */
+.red {
+  color: var(--pen-red);
+}
+
 /** Estimada superada por una instruccion: se tacha y se escribe la nueva debajo. */
 .struck {
   color: var(--rule-thin);

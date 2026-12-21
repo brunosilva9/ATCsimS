@@ -6,6 +6,31 @@
 
 import type { Flight, FlightLeg } from '@brunosilva9/atcsims-core';
 
+/**
+ * Las casillas de la strip. `fix` y `time` son el nombre y la hora de un punto, y van con su fix;
+ * `level` es el nivel de entrada. El resto es la identificación y la ruta.
+ */
+export type StripField =
+  | 'callsign'
+  | 'ssr'
+  | 'type'
+  | 'tas'
+  | 'adep'
+  | 'ades'
+  | 'fix'
+  | 'time'
+  | 'level'
+  | 'route';
+
+/**
+ * Una casilla, por su dato y su fix y no por su posición: así, en el modo clase (N-26), una marca
+ * sigue en su punto aunque el vuelo se recalcule y cambie la cantidad de casillas.
+ */
+export interface StripCell {
+  readonly field: StripField;
+  readonly fix?: string;
+}
+
 /** Nivel de vuelo a como se escribe en la strip: 24000 -> "240". */
 export function levelLabel(valueFt: number): string {
   return String(Math.round(valueFt / 100)).padStart(3, '0');

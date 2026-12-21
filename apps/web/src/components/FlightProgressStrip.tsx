@@ -21,10 +21,12 @@
  * instructor. Asi el alumno distingue de un vistazo el dato dado del dato trabajado.
  */
 
+import type { ReactNode } from 'react';
+
 import type { Flight, FlightLeg } from '@brunosilva9/atcsims-core';
 import { CATEGORY_LABEL, formatHhmm } from '@brunosilva9/atcsims-core';
 
-import { sectorLegs } from './stripData.js';
+import { sectorLegs, type StripCell } from './stripData.js';
 import { Hhmm, LevelBadge, TelephonyTag } from './StripPrimitives.js';
 import styles from './FlightProgressStrip.module.css';
 
@@ -85,7 +87,16 @@ export interface FlightProgressStripProps {
   readonly route?: string;
   /** Marcado con destacador, como el EJERCITOC de la hoja. */
   readonly highlighted?: boolean;
+  /**
+   * Envuelve el contenido de cada casilla. Lo usa el modo clase (N-26) para tachar, escribir y
+   * validar sobre la strip calculada sin copiar su retícula. Sin él, la strip es la de siempre.
+   */
+  readonly renderCell?: (cell: StripCell, content: ReactNode) => ReactNode;
 }
+
+type CellRenderer = (cell: StripCell, content: ReactNode) => ReactNode;
+
+const plainCell: CellRenderer = (_cell, content) => content;
 
 /**
  * Una casilla de fix: el nombre arriba, la hora abajo. Es el mismo trato para el segundo fix
@@ -103,32 +114,41 @@ function FixCell({
   prevFix,
   prevEto,
   className,
+  cell,
 }: {
   leg: FlightLeg;
   flight: Flight;
   prevFix: string;
   prevEto: number;
   className?: string | undefined;
+  cell: CellRenderer;
 }) {
   const activeEto = leg.revisedEto ?? leg.eto;
   return (
     <div className={className}>
-      <div className={styles.onwardFix}>{leg.fix}</div>
+      <div className={styles.onwardFix}>{cell({ field: 'fix', fix: leg.fix }, leg.fix)}</div>
       <div className={styles.onwardTime}>
-        <Hhmm
-          time={leg.eto}
-          tone={leg.revisedEto === null ? 'pen' : 'struck'}
-          detail={
-            leg.revisedEto === null ? fixDetail(leg, flight, prevFix, prevEto, activeEto) : undefined
-          }
-        />
-        {leg.revisedEto !== null ? (
-          <Hhmm
-            time={leg.revisedEto}
-            tone="pen"
-            detail={fixDetail(leg, flight, prevFix, prevEto, activeEto)}
-          />
-        ) : null}
+        {cell(
+          { field: 'time', fix: leg.fix },
+          <>
+            <Hhmm
+              time={leg.eto}
+              tone={leg.revisedEto === null ? 'pen' : 'struck'}
+              detail={
+                leg.revisedEto === null
+                  ? fixDetail(leg, flight, prevFix, prevEto, activeEto)
+                  : undefined
+              }
+            />
+            {leg.revisedEto !== null ? (
+              <Hhmm
+                time={leg.revisedEto}
+                tone="pen"
+                detail={fixDetail(leg, flight, prevFix, prevEto, activeEto)}
+              />
+            ) : null}
+          </>
+        )}
       </div>
     </div>
   );
@@ -136,6 +156,7 @@ function FixCell({
 
 export function FlightProgressStrip(props: FlightProgressStripProps) {
   const { flight, variant, highlighted = false } = props;
+  const cell = props.renderCell ?? plainCell;
 
   const legs = sectorLegs(flight, props.fromFix, props.toFix);
 
@@ -174,35 +195,43 @@ export function FlightProgressStrip(props: FlightProgressStripProps) {
     >
       <div className={styles.ident}>
         <div className={styles.callsign}>
-          <span>{flight.callsign}</span>
+          {cell({ field: 'callsign' }, <span>{flight.callsign}</span>)}
           <span className={styles.sector}>{variant}</span>
         </div>
         <div className={styles.identRow}>
           <span className={styles.identKey}>A:</span>
-          <span className={styles.ssr}>{flight.ssr}</span>
+          {cell({ field: 'ssr' }, <span className={styles.ssr}>{flight.ssr}</span>)}
           <TelephonyTag callsign={flight.callsign} />
         </div>
         <div className={styles.identRow}>
-          <span>{flight.icaoType}</span>
-          <span className={styles.tas}>N{String(flight.tasKt).padStart(4, '0')}</span>
+          {cell({ field: 'type' }, <span>{flight.icaoType}</span>)}
+          {cell(
+            { field: 'tas' },
+            <span className={styles.tas}>N{String(flight.tasKt).padStart(4, '0')}</span>
+          )}
         </div>
         <div className={styles.identRow}>
-          <span>{flight.adep}</span>
-          <span>{flight.ades}</span>
+          {cell({ field: 'adep' }, <span>{flight.adep}</span>)}
+          {cell({ field: 'ades' }, <span>{flight.ades}</span>)}
         </div>
       </div>
 
       <div className={styles.entry}>
-        <div className={styles.entryFix}>{entry?.fix ?? '—'}</div>
+        <div className={styles.entryFix}>
+          {entry ? cell({ field: 'fix', fix: entry.fix }, entry.fix) : '—'}
+        </div>
         <div className={styles.entryTime}>
-          {entry ? <Hhmm time={entry.eto} tone="printed" /> : null}
+          {entry ? cell({ field: 'time', fix: entry.fix }, <Hhmm time={entry.eto} tone="printed" />) : null}
         </div>
       </div>
 
       <div className={styles.levels} title={levelDetail}>
-        {levels.map((level, i) => (
-          <LevelBadge key={`${level.valueFt}-${i}`} valueFt={level.valueFt} superseded={level.superseded} />
-        ))}
+        {cell(
+          { field: 'level' },
+          levels.map((level, i) => (
+            <LevelBadge key={`${level.valueFt}-${i}`} valueFt={level.valueFt} superseded={level.superseded} />
+          ))
+        )}
       </div>
 
       {next ? (
@@ -212,6 +241,7 @@ export function FlightProgressStrip(props: FlightProgressStripProps) {
           prevFix={next.prev.fix}
           prevEto={next.prev.revisedEto ?? next.prev.eto}
           className={styles.nextTime}
+          cell={cell}
         />
       ) : (
         <div className={styles.nextTime} />
@@ -226,11 +256,12 @@ export function FlightProgressStrip(props: FlightProgressStripProps) {
             prevFix={prev.fix}
             prevEto={prev.revisedEto ?? prev.eto}
             className={styles.onwardCell}
+            cell={cell}
           />
         ))}
       </div>
 
-      <div className={styles.route}>{route}</div>
+      <div className={styles.route}>{cell({ field: 'route' }, route)}</div>
     </article>
   );
 }

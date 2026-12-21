@@ -1,0 +1,627 @@
+/*
+ * El tablero del modo clase. Dos mundos, como el resto de la app: la barra de arriba es chrome y
+ * sigue el tema; la hoja con la cabecera y las strips es papel, blanca en cualquier tema, porque es
+ * lo que se proyecta y reemplaza a la planilla.
+ */
+
+.page {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-ui);
+}
+
+/* ------------------------------------------------------------------ barra (chrome) */
+
+.top {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 8px 16px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+}
+
+.topRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 24px;
+}
+
+.titleBlock {
+  min-width: 0;
+}
+
+.eyebrow {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.back {
+  color: var(--accent);
+}
+
+.title {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin-left: auto;
+}
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 20px;
+  min-height: 36px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+}
+
+.toolGroup {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+
+.toolLabel {
+  margin-right: 2px;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.target {
+  margin: 0;
+  font-family: var(--font-data);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+
+.targetMuted {
+  color: var(--text-muted);
+}
+
+.hint {
+  margin: 0;
+  font-size: 14px;
+  color: var(--text-muted);
+}
+
+/* Lo que dijo el alumno en la casilla elegida: el detalle que no cabe en la strip. */
+.answer {
+  margin: 0;
+  font-size: 14px;
+}
+
+.answer strong {
+  font-family: var(--font-data);
+  font-variant-numeric: tabular-nums;
+}
+
+.answerOk {
+  color: var(--ok);
+}
+
+.answerBad {
+  color: var(--danger);
+}
+
+.inline {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.button,
+.iconButton,
+.select {
+  min-height: 30px;
+  padding: 3px 10px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.iconButton {
+  min-width: 30px;
+  padding: 3px 6px;
+  font-family: var(--font-data);
+}
+
+.button:hover:not(:disabled),
+.iconButton:hover:not(:disabled) {
+  border-color: var(--accent);
+}
+
+.button:disabled,
+.iconButton:disabled {
+  cursor: default;
+  opacity: 0.45;
+}
+
+.button[aria-pressed='true'],
+.buttonOn {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+}
+
+.button:focus-visible,
+.iconButton:focus-visible,
+.select:focus-visible,
+.writeInput:focus-visible,
+.noteInput:focus-visible,
+.ink:focus-visible,
+.swatch:focus-visible,
+.linkButton:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.scale {
+  min-width: 48px;
+  text-align: center;
+  font-family: var(--font-data);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.writeForm {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.writeInput,
+.noteInput {
+  min-height: 30px;
+  padding: 3px 8px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  font-family: var(--font-data);
+  font-size: 15px;
+  font-weight: 600;
+}
+
+/* El campo se escribe en la tinta elegida, sobre papel: así se ve igual que en la strip. */
+.writeInput {
+  width: 140px;
+  background: var(--paper);
+}
+
+.writePen {
+  color: var(--pen);
+}
+
+.writeRed {
+  color: var(--pen-red);
+}
+
+.noteInput {
+  width: 180px;
+  background: var(--surface);
+  color: var(--text);
+  font-family: var(--font-ui);
+  font-weight: 400;
+}
+
+/* La tinta: dos botones con el color del lápiz, sobre papel. */
+.inks {
+  display: inline-flex;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+
+.ink {
+  min-height: 30px;
+  padding: 3px 10px;
+  border: 0;
+  background: var(--paper);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.ink + .ink {
+  border-left: 1px solid var(--border-strong);
+}
+
+.inkPen {
+  color: var(--pen);
+}
+
+.inkRed {
+  color: var(--pen-red);
+}
+
+.inkOn {
+  box-shadow: inset 0 -3px 0 currentColor;
+}
+
+.swatch {
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 1px solid var(--rule-thin);
+  border-radius: var(--radius);
+  background: var(--paper);
+  cursor: pointer;
+}
+
+.swatch[aria-pressed='true'] {
+  box-shadow:
+    0 0 0 2px var(--surface),
+    0 0 0 4px var(--accent);
+}
+
+/* Sin color: el papel blanco cruzado, como «ninguno» en una paleta. */
+.swatchNone {
+  background: linear-gradient(
+    to top right,
+    transparent calc(50% - 1px),
+    var(--rule-thin) calc(50% - 1px),
+    var(--rule-thin) calc(50% + 1px),
+    transparent calc(50% + 1px)
+  ),
+  var(--paper);
+}
+
+.notice {
+  margin: 12px 16px 0;
+  padding: 8px 12px;
+  border: 1px solid var(--warn);
+  border-radius: var(--radius);
+  background: var(--warn-soft);
+  color: var(--text);
+  font-size: 14px;
+}
+
+.linkButton {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+/* --------------------------------------------------------------------- hoja (papel) */
+
+.sheet {
+  flex: 1;
+  margin: 16px;
+  padding: 16px 20px 48px;
+  background: var(--paper);
+  color: var(--ink);
+  border: 1px solid var(--border);
+  overflow: auto;
+}
+
+.zoom {
+  width: max-content;
+}
+
+/* Los fondos se aplican cambiando el papel: la strip ya pinta su fondo con --paper. */
+.fillGray {
+  --paper: var(--strip-fill-gray);
+}
+
+.fillYellow {
+  --paper: var(--strip-fill-yellow);
+}
+
+.fillOrange {
+  --paper: var(--strip-fill-orange);
+}
+
+.fillGreen {
+  --paper: var(--strip-fill-green);
+}
+
+.fillBlue {
+  --paper: var(--strip-fill-blue);
+}
+
+.runHeader {
+  display: inline-flex;
+  align-items: stretch;
+  margin-bottom: 20px;
+  border: 1.5px solid var(--rule);
+  font-family: var(--font-strip);
+}
+
+.runCell {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 3px 10px;
+}
+
+.runCell + .runCell {
+  border-left: 1.5px solid var(--rule);
+}
+
+.runLabel {
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--rule-thin);
+}
+
+.runInput,
+.runToggle {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font-family: var(--font-data);
+  font-size: 18px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.runInput {
+  width: 22ch;
+}
+
+.runInput::placeholder {
+  color: var(--rule-thin);
+  font-weight: 400;
+}
+
+.runClock {
+  width: 6ch;
+}
+
+.runShort {
+  width: 6ch;
+}
+
+.runWide .runInput {
+  width: 26ch;
+}
+
+.runToggle {
+  cursor: pointer;
+  text-align: left;
+}
+
+.runInput:focus-visible,
+.runToggle:focus-visible,
+.separatorLabel:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 1px;
+}
+
+.empty {
+  max-width: 60ch;
+  color: var(--rule-thin);
+}
+
+.bays {
+  display: flex;
+  align-items: flex-start;
+  gap: 40px;
+}
+
+.bay {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 360px;
+}
+
+.bayHead {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+}
+
+.bayTitle {
+  margin: 0;
+  font-family: var(--font-strip);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--rule-thin);
+}
+
+.bayAction {
+  padding: 1px 6px;
+  border: 1px dashed var(--rule-thin);
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--rule-thin);
+  font-family: var(--font-strip);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.bayAction:hover {
+  color: var(--ink);
+  border-color: var(--ink);
+}
+
+.bayAction:focus-visible,
+.handle:focus-visible,
+.noteRemove:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 1px;
+}
+
+/* El fondo de la lista recibe lo que se suelta, también bajo la última strip. */
+.items {
+  min-height: 90px;
+  margin: 0;
+  padding: 0 0 32px;
+  list-style: none;
+}
+
+.item {
+  position: relative;
+}
+
+.itemDragging {
+  opacity: 0.35;
+}
+
+/* La línea de destino no ocupa alto: aparecer no corre las strips bajo el puntero. */
+.dropLine {
+  position: relative;
+  height: 0;
+  pointer-events: none;
+}
+
+.dropLine::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: -3px;
+  height: 5px;
+  border-radius: 3px;
+  background: var(--brand);
+}
+
+.emptyBay {
+  padding: 24px 12px;
+  border: 1.5px dashed var(--rule-thin);
+  color: var(--rule-thin);
+  font-family: var(--font-strip);
+  text-align: center;
+}
+
+.row {
+  display: flex;
+  align-items: stretch;
+  gap: 6px;
+}
+
+.handle {
+  flex: 0 0 22px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--rule-thin);
+  font-size: 16px;
+  line-height: 1;
+  cursor: grab;
+}
+
+.handle:hover {
+  background: color-mix(in srgb, var(--brand) 18%, transparent);
+  color: var(--ink);
+}
+
+.handle:active {
+  cursor: grabbing;
+}
+
+.rowSelected .handle {
+  background: var(--brand);
+  color: var(--ink);
+}
+
+.paper {
+  flex: 0 0 auto;
+}
+
+.separator {
+  flex: 1 1 auto;
+  display: flex;
+  align-items: center;
+  min-height: 22px;
+  margin: 6px 0;
+  padding: 0 8px;
+  border: 1.5px solid var(--rule);
+  background: var(--paper);
+}
+
+.separatorLabel {
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font-family: var(--font-strip);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.separatorLabel::placeholder {
+  color: var(--rule-thin);
+  font-weight: 400;
+}
+
+/* Las notas del instructor en el margen, en rojo, como en la planilla. */
+.notes {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 2px;
+  max-width: 240px;
+  margin: 0;
+  padding: 2px 0;
+  list-style: none;
+  color: var(--pen-red);
+  font-family: var(--font-strip);
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.note {
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+}
+
+.noteRemove {
+  padding: 0 3px;
+  border: 0;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--rule-thin);
+  font-size: 14px;
+  line-height: 1;
+  cursor: pointer;
+  opacity: 0;
+}
+
+.note:hover .noteRemove,
+.noteRemove:focus-visible {
+  opacity: 1;
+}

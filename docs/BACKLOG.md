@@ -801,10 +801,11 @@ usuario pidió el modo el 20 de diciembre de 2026. El detalle está en
 siguiente.
 
 1. **Tablero a mano:**
-   - las strips de los dos sectores en dos bahías, que se mueven con mouse, pantalla táctil o
-     teclado;
+   - las strips de los dos sectores en dos bahías, que se mueven con mouse o teclado;
    - separadores y color de fondo;
    - tachar y reescribir cualquier casilla, en tinta azul o roja;
+   - validar lo que dice el alumno: una hora o un nivel escrito se compara con el cálculo, con
+     las horas calculadas ocultas o a la vista;
    - marcador y notas en el margen;
    - cabecera con hora, QNH, nivel de transición, VMC y frecuencias;
    - deshacer, pantalla completa para proyector y guardado en el equipo.
@@ -816,27 +817,46 @@ siguiente.
    - imprimir y exportar a Excel.
 4. Pruebas del modelo de marcas, del orden del tablero y de una marca sobre un fix recalculado.
 
+**Avance de la etapa 1.** El 21 de diciembre de 2026 quedó hecho el tablero en `/clase`, abierto
+con «Dar la clase» desde el editor y el banco. Solo lo ve un instructor o un admin. Tiene:
+
+- las dos bahías, con arrastre nativo, Alt + flechas, separadores y fondos;
+- tachar, escribir y marcar cualquier casilla. En hora, nivel, velocidad y SSR lo nuevo tacha lo
+  anterior; en el resto se agrega, como la aproximación junto a la ruta;
+- la validación en tinta azul, con las horas del sistema ocultas o a la vista. Una respuesta que
+  el instructor corrige en rojo conserva su ✗;
+- las notas con las cuatro frases de la planilla, la cabecera, deshacer y rehacer, tamaño de
+  letra, pantalla completa y guardado en el equipo por ejercicio.
+
+El modelo está en `apps/web/src/clase/board.ts`, con sus pruebas en `classBoard.test.ts`. Falta
+revisarlo con el ATC en un proyector antes de pasar a la etapa 2.
+
 **Criterios de aceptación.**
 
 - Desde un ejercicio del banco, el instructor reproduce en pantalla una corrida como `2RUN`: orden,
   colores, tachados, valores reescritos y notas.
-- Mover, tachar, reescribir y colorear funciona con mouse, pantalla táctil y teclado, y se puede
-  deshacer.
+- Mover, tachar, reescribir y colorear funciona con mouse y teclado, y se puede deshacer.
+- Una hora o un nivel escrito en la casilla muestra si coincide con el cálculo, con la tolerancia
+  del modo prueba.
 - Las marcas no cambian el ejercicio guardado ni el cálculo del motor.
 - El ATC lo probó en un proyector y se lee desde el fondo de la sala.
 
+**Decisiones tomadas** (usuario, 21 de diciembre de 2026).
+
+- Se enseña con pocas strips por vuelo: el tablero arranca con dos bahías y el modelo admite más.
+- El sistema no recalcula ni el instructor calcula: el alumno dice el valor, el instructor lo
+  escribe y el sistema lo valida.
+- Las corridas se preparan antes o se arman en clase: las dos.
+- Se proyecta con mouse: arrastre nativo del navegador, sin `@dnd-kit` ni trazo libre.
+- Nombre «Clase», en la ruta `/clase`.
+
 **Decisiones pendientes.**
 
-- Las preguntas al ATC de PLAN_MODO_CLASE.md §7:
+- Preguntas para el ATC (PLAN_MODO_CLASE.md §7). Mientras no responda, los colores son libres:
   - qué significaba cada color y la barra celeste;
-  - si usa siempre dos strips por vuelo;
-  - qué tacha más;
-  - qué frases quiere listas;
-  - si prefiere que el sistema recalcule o calcular él;
-  - si prepara la corrida antes de la clase;
-  - con qué proyecta.
-- Nombre del modo («Clase») y su ruta.
-- Librería para arrastrar y soltar (propuesta: `@dnd-kit`, MIT).
+  - qué tacha más y qué abreviaturas usa;
+  - qué frases quiere tener listas para el margen;
+  - si usa las tablas de postación en clase.
 
 ---
 

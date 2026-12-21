@@ -59,6 +59,7 @@ Firestore, en [`firestore.rules`](firestore.rules).
 | `/navdata` | Ambos | Qué se importó de las planillas. Fuera del menú; se retira en N-01 |
 | `/map` | Todos | Aeródromos, aerovías y fixes sobre el mapa, con lo que le falta a cada uno (N-05) |
 | `/print` | Ambos | Las strips en A4 apaisado para escribir encima, o en Excel |
+| `/clase` | Instructor | Dar la clase con las strips proyectadas: ordenarlas, tacharlas y validar lo que dice el alumno (N-26) |
 | `/admin` | Admin | Editar toda la base de navegación, directo en Firestore, y exportarla a Excel |
 | `/backlog` | Admin | El backlog del proyecto y los comentarios del ATC en cada ítem |
 
@@ -119,6 +120,23 @@ Y para comprobar un ejercicio antes de darlo —o corregirlo sin esperar ninguna
 editor también tiene, al final, **«Clave»**: la solución que calcula el motor, en las mismas
 fichas de progreso de siempre. Es la única pantalla que la muestra sin haber recibido nada del
 alumno, y solo la ve el instructor.
+
+### Dar la clase
+
+**«Dar la clase»**, en el editor y en el banco, abre en una pestaña nueva el tablero para proyectar
+(etapa 1 de [`docs/PLAN_MODO_CLASE.md`](docs/PLAN_MODO_CLASE.md)). Reemplaza a la planilla en que
+el instructor trabaja la corrida frente al curso:
+
+- las strips de cada vuelo en dos bahías, la del sector en que viene y la del siguiente, que se
+  ordenan arrastrándolas por su asa o con Alt + flechas, con separadores y color de fondo;
+- cualquier casilla se tacha, se escribe o se marca. Lo escrito en **azul** es lo que dice el
+  alumno: si es una hora o un nivel que calcula el motor, la casilla muestra si coincide, con la
+  tolerancia de la prueba. Lo escrito en **rojo** es del instructor y no se valida;
+- las horas del sistema se ocultan mientras el curso calcula y se muestran para corregir;
+- notas en el margen, cabecera de la corrida, deshacer, tamaño de letra y pantalla completa.
+
+El tablero se guarda en el equipo, por ejercicio, así que se puede preparar antes de la clase. No
+cambia el ejercicio del banco ni el cálculo del motor.
 
 ### Imprimir
 

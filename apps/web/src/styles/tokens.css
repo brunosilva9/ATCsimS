@@ -103,6 +103,18 @@
   --pen: #12429c;        /* lo que escribe el alumno, como el lapiz azul de la referencia */
   --pen-red: #c02626;    /* correcciones */
   --marker: #ffd54a;     /* el destacador amarillo de la hoja */
+  --ink-ok: #1f6b45;     /* la respuesta del alumno coincide con el cálculo (modo clase) */
+  /*
+   * Fondos de strip del modo clase (N-26), tomados de las corridas de 01modelo FPV.xlsx y
+   * aclarados para que la tinta roja mantenga 4.5:1 en un proyector. Por ahora no tienen un
+   * significado fijo: lo define el ATC.
+   */
+  --strip-fill-gray: #e4e4e4;
+  --strip-fill-yellow: #fff38a;
+  --strip-fill-orange: #ffe0a0;
+  --strip-fill-green: #d2edb4;
+  --strip-fill-blue: #d0ebf2;
+  --marker-light: #ffe27a; /* destacador del modo clase: más claro que --marker por la tinta roja */
 
   --radius: 4px;
   --gap: 12px;

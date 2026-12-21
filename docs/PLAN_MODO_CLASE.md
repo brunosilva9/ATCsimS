@@ -1,7 +1,8 @@
 # Plan del modo clase: strips para enseñar
 
 Propuesta del 20 de diciembre de 2026, para revisar con el ATC antes de implementar. Ítem del
-backlog: N-26.
+backlog: N-26. El 21 de diciembre el usuario respondió parte de las preguntas (§7) y pidió empezar
+la etapa 1; lo que cambió va en §7 y §8.
 
 ## 1. Objetivo
 
@@ -16,7 +17,7 @@ El modo clase se suma a los dos que ya existen, que son del alumno:
 |---|---|---|---|
 | Prueba | El alumno | El alumno | Rellenar la ficha en blanco. El sistema no ayuda. |
 | Práctica | El alumno | El sistema | Instruir. El sistema recalcula y muestra los conflictos. |
-| **Clase** (nuevo) | El instructor, frente al curso | El instructor, con el sistema si lo pide | Mover, colorear, tachar, reescribir y anotar. Mostrar cómo se calcula una hora. |
+| **Clase** (nuevo) | El instructor, frente al curso | El alumno, en voz alta. El sistema valida | Mover, colorear, tachar, reescribir y anotar. Escribir lo que dice el alumno y ver si coincide con el cálculo. |
 
 ## 2. Cómo se hace hoy en papel
 
@@ -90,9 +91,10 @@ ejercicio guardado no cambia.
 - **Cabecera:** la hora del ejercicio, el QNH, el nivel de transición, VMC o IMC y las frecuencias.
   Sale del ejercicio, y el instructor la cambia durante la clase.
 - **Bahías:** dos columnas, como la planilla. A la izquierda la strip del sector en que viene cada
-  vuelo; a la derecha, la del sector siguiente. Se puede mostrar solo una.
-- **Mover:** cada strip se arrastra dentro de su bahía o a la otra, con mouse o con el dedo. Con
-  teclado, se elige la strip y se mueve con Alt + ↑ / ↓.
+  vuelo; a la derecha, la del sector siguiente. Se puede mostrar solo una. El modelo admite más
+  bahías, una por sector, aunque en clase se usan pocas.
+- **Mover:** cada strip se arrastra con el mouse dentro de su bahía o a la otra. Con teclado, se
+  elige la strip y se mueve con Alt + flechas.
 - **Separadores:** barras de color que se insertan y se mueven como una strip, para agrupar.
 - **Para proyector:** tamaño de letra ajustable y colores de papel, que no cambian con el tema
   claro u oscuro.
@@ -102,9 +104,11 @@ ejercicio guardado no cambia.
 Al tocar una casilla aparece una barra con estas acciones:
 
 - **Tachar.** El valor queda visible, cruzado, como en papel.
-- **Escribir.** Una hora, un nivel, una velocidad, un fix o un texto libre. El valor anterior queda
-  tachado solo.
-- **Color de la tinta:** azul de lápiz, o rojo del instructor.
+- **Escribir.** Una hora, un nivel, una velocidad, un fix o un texto libre. En la hora, el nivel,
+  la velocidad y el código SSR, el valor anterior queda tachado solo. En el resto lo escrito se
+  agrega, como la aproximación junto a la ruta.
+- **Color de la tinta:** azul de lápiz, lo que dice el alumno y se valida, o rojo del instructor,
+  que no se valida.
 - **Marcador** sobre la casilla.
 
 Además:
@@ -114,13 +118,19 @@ Además:
   ESTIMADA, POSICIÓN, NIVEL», «LÍMITE / RUTA / NIVEL»…) o con texto libre.
 - **Deshacer y rehacer** (Ctrl + Z), y quitar una marca.
 
-Las marcas son una capa sobre la strip calculada. No cambian el cálculo ni el ejercicio, y el
-sistema no las corrige, como en papel.
+Las marcas son una capa sobre la strip calculada. No cambian el cálculo ni el ejercicio.
 
 ### 4.4 Con ayuda del sistema
 
+- **Validar lo que dice el alumno.** Es el centro del modo (respuesta del 21 de diciembre). El
+  alumno calcula en voz alta y el instructor escribe su respuesta en la casilla: una hora en la
+  casilla de un fix o el nivel de entrada. El sistema la compara con su cálculo, con la misma
+  tolerancia del modo prueba (1 min, 100 ft), y marca si coincide o por cuánto se desvía. Las
+  horas calculadas se pueden ocultar mientras el curso calcula y mostrar al corregir. Entra en la
+  etapa 1.
 - **Instruir.** El instructor da una instrucción y el motor recalcula, como en Práctica: tacha las
-  estimadas que cambian y escribe las nuevas. Las marcas a mano se conservan.
+  estimadas que cambian y escribe las nuevas. Las marcas a mano se conservan, y la validación
+  compara contra la hora recalculada.
 - **Mostrar el cálculo** de una hora, con el detalle que ya tiene la strip, para explicarlo en
   voz alta.
 - **Conflictos.** Se muestran cuando el instructor quiere que el curso los vea.
@@ -185,13 +195,15 @@ escribe un instructor. `scenarios` no cambia: la importa el simulador radar.
 
 ## 6. Etapas
 
-Cada etapa se revisa con el ATC antes de empezar la siguiente.
+Cada etapa se revisa con el ATC antes de empezar la siguiente. La etapa 1 está hecha desde el 21
+de diciembre de 2026 (ver el avance en N-26) y espera esa revisión.
 
 1. **Tablero a mano:**
    - strips de los dos sectores en dos bahías;
    - mover y separar;
    - color de fondo;
    - tachar y reescribir;
+   - validar lo que se escribe contra el cálculo, con las horas calculadas ocultas o a la vista;
    - marcador y notas;
    - cabecera;
    - deshacer;
@@ -203,27 +215,31 @@ Cada etapa se revisa con el ATC antes de empezar la siguiente.
 
 ## 7. Preguntas para el ATC
 
-1. Qué significaban en sus clases el gris, el amarillo, el naranjo, el verde y el celeste.
-   También si prefiere colores libres o un significado fijo con leyenda.
-2. Qué separa la barra celeste del tablero.
-3. Si en clase usa siempre las dos strips de cada vuelo, o depende de si el ejercicio es de APP o
-   de ACC.
-4. Qué tacha y reescribe más: horas, niveles, velocidades, ruta, EAT o aproximación. También qué
+Siguen abiertas:
+
+1. Qué significaban en sus clases el gris, el amarillo, el naranjo, el verde y el celeste, y qué
+   separa la barra celeste del tablero. Mientras tanto, los colores son libres y sin significado
+   fijo.
+2. Qué tacha y reescribe más: horas, niveles, velocidades, ruta, EAT o aproximación. También qué
    abreviaturas usa en la strip (por ejemplo, «SD» en la salida de OGRO en `2RUN`).
-5. Qué frases quiere tener listas para el margen, además de las de la planilla.
-6. Si al cambiar un nivel o una velocidad prefiere que el sistema recalcule, o calcular él en voz
-   alta y pedir el cálculo solo cuando quiera mostrarlo.
-7. Si prepara la corrida antes de la clase o la hace en vivo. Eso define si los momentos entran
-   en la etapa 1.
-8. Con qué proyecta: computador con mouse, pantalla táctil o tableta con lápiz. Eso decide el
-   arrastre y si hace falta el trazo libre.
-9. Si usa las tablas de postación en clase.
+3. Qué frases quiere tener listas para el margen, además de las cuatro de la planilla.
+4. Si usa las tablas de postación en clase.
+
+Respondidas por el usuario el 21 de diciembre de 2026:
+
+| Pregunta | Respuesta | Efecto |
+|---|---|---|
+| Strips por vuelo | Pueden ser más de dos, una por sector, pero se enseña con pocas. | El modelo admite N bahías. El tablero arranca con dos. |
+| Recalcular o calcular en voz alta | Ninguna de las dos: el instructor escribe lo que dice el alumno y el sistema valida. | La validación entra en la etapa 1 (§4.4). |
+| Preparar la corrida o hacerla en vivo | Las dos: preparar ejemplos o armarlos en clase. | Guardado en el equipo en la etapa 1. En el banco, en la etapa 3. |
+| Con qué proyecta | Pantalla con mouse. | Arrastre nativo del navegador, sin librería. No hace falta el trazo libre. |
 
 ## 8. Decisiones de desarrollo
 
 - **Nombre y ruta:** «Clase», en `/clase`, abierta desde el editor y el banco.
-- **Arrastrar y soltar:** `@dnd-kit` (licencia MIT). Funciona con mouse, pantalla táctil y
-  teclado; el arrastre nativo del navegador no funciona con el dedo. La vista se carga bajo
+- **Arrastrar y soltar:** el arrastre nativo del navegador (HTML5), porque se proyecta con mouse.
+  No suma dependencias. Con teclado, Alt + ↑ / ↓ dentro de la bahía y Alt + ← / → entre bahías.
+  Si más adelante se usa una pantalla táctil, se evalúa `@dnd-kit` (MIT). La vista se carga bajo
   demanda, como el mapa, así que no pesa en la carga inicial.
 - **Colección y reglas:** la colección del banco de corridas y su regla en `firestore.rules`, en la
   etapa 3.
@@ -235,7 +251,8 @@ Cada etapa se revisa con el ATC antes de empezar la siguiente.
 | Terminar en una herramienta de dibujo | Marcas estructuradas primero. El trazo libre, solo si el ATC lo necesita. |
 | Una marca a mano queda sobre un dato que el motor recalculó | La marca va por fix y dato, no por posición. Si el fix desaparece, se lista aparte. |
 | No se lee desde el fondo de la sala | Tamaño ajustable y colores de papel. Prueba con el ATC en un proyector real en la etapa 1. |
-| Arrastre torpe en pantalla táctil | Librería con soporte táctil, y moverlas con botones como alternativa. |
+| Se proyecta con una pantalla táctil | Hoy es con mouse. Las strips también se mueven con botones y teclado, y se evalúa `@dnd-kit` si cambia. |
+| La validación da por mala una respuesta razonable | Misma tolerancia que el modo prueba. El veredicto es una marca chica que el instructor puede quitar. |
 
 ## 10. Pruebas
 

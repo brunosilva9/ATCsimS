@@ -1,0 +1,165 @@
+/*
+ * Las casillas de la strip en el modo clase. Son botones, pero se ven como el papel: sin borde ni
+ * fondo propio, salvo el marcador y el contorno de la casilla elegida.
+ */
+
+.cell {
+  appearance: none;
+  margin: 0;
+  padding: 0 1px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0 4px;
+  border-radius: 2px;
+  position: relative;
+}
+
+.cell:hover {
+  background: color-mix(in srgb, var(--brand) 14%, transparent);
+}
+
+.cell:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+/* La casilla elegida: el contorno de la marca, que se lee sobre cualquier fondo de strip. */
+.selected,
+.selected:hover {
+  box-shadow: inset 0 0 0 2px var(--brand);
+}
+
+/* El destacador amarillo de la hoja, sobre la casilla entera. */
+.marker,
+.marker:hover {
+  background: var(--marker-light);
+}
+
+/*
+ * Las casillas de punto, de nivel y de ruta ocupan su caja entera: se eligen con un clic en
+ * cualquier lugar de la caja, no solo sobre el texto.
+ */
+.fix,
+.time,
+.level,
+.route {
+  align-self: stretch;
+  flex: 1 1 auto;
+  width: 100%;
+  flex-wrap: wrap;
+}
+
+/* La hora y el nivel nuevos van debajo del anterior, como en papel (11²¹ bajo 20). */
+.time,
+.level {
+  flex-direction: column;
+  align-content: center;
+}
+
+.route {
+  justify-content: flex-start;
+  align-items: flex-start;
+  align-content: flex-start;
+}
+
+/* Conserva el lugar del SSR en su fila, que la strip empuja a la izquierda. */
+.ssr {
+  margin-right: auto;
+}
+
+.original,
+.struckOriginal,
+.value,
+.struckValue {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  position: relative;
+}
+
+/*
+ * El tachado es una línea dibujada encima, como en la planilla, y no `line-through`: la hora es
+ * una caja (hora grande y minutos en exponente) y el subrayado de texto no la cruza entera.
+ */
+.struckOriginal::after,
+.struckValue::after {
+  content: '';
+  position: absolute;
+  left: -2px;
+  right: -2px;
+  top: 52%;
+  border-top: 1.5px solid currentColor;
+  pointer-events: none;
+}
+
+.struckOriginal::after {
+  border-top-color: var(--ink);
+}
+
+.written {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-weight: 600;
+}
+
+.inkPen {
+  color: var(--pen);
+}
+
+.inkRed {
+  color: var(--pen-red);
+}
+
+.writtenText {
+  font-family: var(--font-data);
+  font-variant-numeric: tabular-nums;
+}
+
+/* En la fila del nombre del fix hay poco alto: lo escrito va más chico para que entre al lado. */
+.fix .written {
+  font-size: 11px;
+}
+
+/* Grande y en negrita: se tiene que leer desde el fondo de la sala. */
+.ok,
+.bad,
+.unreadable {
+  display: inline-flex;
+  align-items: center;
+  font-family: var(--font-data);
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.ok {
+  color: var(--ink-ok);
+}
+
+.bad {
+  color: var(--pen-red);
+}
+
+.unreadable {
+  color: var(--rule-thin);
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}

@@ -21,6 +21,8 @@ import styles from './App.module.css';
 const Backlog = lazy(() => import('./routes/Backlog.js').then((m) => ({ default: m.Backlog })));
 // MapLibre pesa mas que todo el resto de la app: solo se descarga al abrir el mapa (N-05).
 const AirspaceMap = lazy(() => import('./map/AirspaceMap.js').then((m) => ({ default: m.AirspaceMap })));
+// El modo clase es del instructor y se abre en su propia pestaña: no va en la carga inicial (N-26).
+const ClassBoard = lazy(() => import('./clase/ClassBoard.js').then((m) => ({ default: m.ClassBoard })));
 
 /**
  * Las dos columnas del menu son los dos roles del documento funcional. `access` dice quien ve el
@@ -59,8 +61,8 @@ export function App() {
   const canSee = (access: (typeof LINKS)[number]['access']) =>
     access === 'all' || (access === 'bank' ? canUseBank(role) : role === 'admin');
 
-  // La vista de impresion es papel: no lleva ni cabecera ni pie.
-  const bare = pathname.startsWith('/print');
+  // La vista de impresion es papel y la clase se proyecta: ninguna lleva cabecera ni pie.
+  const bare = pathname.startsWith('/print') || pathname.startsWith('/clase');
 
   // Se restringe el acceso a toda la app, impresion incluida: sin sesion no se ve nada mas.
   if (loading) return null;
@@ -92,6 +94,14 @@ export function App() {
       <OperatorsContext.Provider value={operators}>
         <Routes>
           <Route path="/print" element={<Print />} />
+          <Route
+            path="/clase"
+            element={bank(
+              <Suspense fallback={null}>
+                <ClassBoard />
+              </Suspense>
+            )}
+          />
         </Routes>
       </OperatorsContext.Provider>
     );

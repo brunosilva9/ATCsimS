@@ -499,6 +499,15 @@ export function ScenarioEditor() {
           >
             Probar aquí
           </a>
+          {/* El modo clase (N-26): el tablero para proyectar, también en una pestaña nueva. */}
+          <a
+            className={styles.secondary}
+            href={`#/clase?e=${encodePayload(payload)}`}
+            target="_blank"
+            rel="noreferrer"
+          >
+            Dar la clase
+          </a>
           <button
             type="button"
             className={styles.secondary}
