@@ -628,42 +628,133 @@ Las dos colecciones no tienen archivo en `data/` ni bloque en `tools/upload-fire
 (data/README.md). Falta el punto 4, la carga inicial, que espera las decisiones pendientes, y
 después la verificación del ATC contra la carta.
 
+### N-24 (M-02) · Configuración NORTE
+
+**Contexto.** Hoy solo se pueden armar ejercicios en configuración SUR. En la revisión de
+Firestore del 20 de diciembre de 2026:
+
+- los 22 procedimientos son de la 17L (14 SID y 8 STAR); no hay ninguno de la 35L ni de la 35R;
+- las pistas 35L y 35R existen con configuración NORTE, y `tma/scel` ya asocia NORTE a esas dos
+  pistas;
+- de las 9 aproximaciones, 2 son de la 35R (IAC 11, VOR, con IAF PEFOR; IAC 16, RNP, con IAF
+  ESKUL) y ninguna de la 35L;
+- `separation` tiene 4 mínimas de aproximación de la 35R, todas sin LVP, y ninguna de la 35L;
+- los 2 ejercicios guardados son SUR, con la 17L en uso.
+
+En la aplicación, la configuración está fija: el ejercicio nuevo (`scenarios/drafts.ts`) y el
+generador (`generator.ts`) escriben SUR, y el editor solo ofrece la 17L y la 17R como pista en
+uso. Además, el editor lista todos los procedimientos sin mirar su configuración, y las regiones
+de llegada del generador (`originRegions.ts`) solo conocen las STAR de la 17L. Según las planillas
+originales, 15 de los 20 escenarios previstos eran NORTE (REQUISITOS.md, riesgo 3). El ATC pidió
+pasar el ítem a Next el 20 de diciembre de 2026.
+
+**Alcance.**
+
+1. Datos, a cargo del ATC en `/admin`, que ya admite la configuración NORTE: las SID y STAR de la
+   35L y la 35R con sus tramos completos (distancia, distancia restante, niveles y GS), las
+   aproximaciones que falten y las mínimas de aproximación de las dos pistas.
+2. Editor de ejercicios: selector de configuración. La pista en uso sale de
+   `tma.runwaysByConfiguration`, y las listas de SID y STAR muestran solo las de la configuración
+   elegida. Al cambiar de configuración, los vuelos que quedan con un procedimiento de la otra se
+   señalan para reasignarlos, sin borrarlos.
+3. Generador de tráfico: recibe la configuración y elige solo procedimientos de ella. Las regiones
+   de llegada incluyen las STAR de NORTE, o las reemplazan las reglas de N-02 si ese ítem se
+   cierra antes.
+4. Detección de conflictos: los IAF y las mínimas de la pista NORTE en uso. Sin mínima cargada
+   para esa pista, los IAF se miden con la separación radar provisional, como hoy en la 17R, y el
+   informe lo dice.
+5. Pruebas: un ejercicio NORTE con sus horas de paso y su conflicto, y que el editor y el
+   generador no mezclen configuraciones.
+6. Documentación: la limitación «solo configuración SUR» en `data/README.md` y en
+   `docs/REQUISITOS.md` (riesgo 3 y alcance del prototipo).
+
+**Criterios de aceptación.**
+
+- Se arma, se calcula, se imprime y se rinde como prueba un ejercicio NORTE, con la 35L o la 35R
+  en uso y llegadas y salidas de esa configuración.
+- El editor y el generador no ofrecen procedimientos de la otra configuración.
+- Los ejercicios SUR no cambian: las pruebas actuales pasan sin cambiar sus valores esperados.
+- Los procedimientos NORTE están cargados en Firestore y el ATC los revisó en `/admin`.
+
+**Decisiones pendientes.**
+
+- Qué significan NORTE y SUR en el ejercicio. Las planillas usan las palabras con dos sentidos:
+  configuración de pista (17 o 35) y sector del espacio aéreo (ACC NORTE y ACC SUR)
+  (MODELO_DATOS.md, fila 6). Este ítem asume la configuración de pista, que es lo que guarda hoy
+  `Scenario.configuration`.
+- Qué procedimientos NORTE se cargan y de qué fuente: el AIP (AD 2.24 de SCEL) o la documentación
+  de la dependencia. También si se cargan todos de una vez o primero los de una pista.
+- Si las 9 esperas actuales sirven en NORTE o faltan otras.
+- Si el ejercicio sigue con una sola pista en uso o separa la de llegadas de la de salidas.
+
+### N-25 (M-03) · Viento en el cálculo de la velocidad sobre el suelo
+
+**Contexto.** La GS de cada tramo sale de la GS de planilla del procedimiento o de la tabla de
+performance de la categoría, limitada por el tope de la aeronave (N-06 y N-07), y supone aire en
+calma. Ningún ejercicio guarda viento: `Weather` tiene QNH, nivel de transición, VMC, visibilidad,
+techo y LVP. REQUISITOS.md lo prevé como «debería» (RF-1.5, y RN-4.3: «GS = tabla ±
+componente»), pero quedó fuera del prototipo. Con viento, un mismo ejercicio cambia sus horas de
+paso y sus conflictos según el nivel, y el alumno tiene que tenerlo en cuenta en su cálculo. El
+ATC pidió pasar el ítem a Next el 20 de diciembre de 2026.
+
+**Alcance.**
+
+1. Modelo: viento por capa de niveles en el ejercicio, con dirección en grados y velocidad en kt
+   (por ejemplo, 270/30 entre FL100 y FL200). Es un campo opcional: un ejercicio sin viento se
+   calcula como hoy, y los ejercicios guardados se siguen abriendo, también en el simulador radar,
+   que importa `scenarios`.
+2. Motor: la GS del tramo es la velocidad del perfil, con el tope de N-06 ya aplicado, más o menos
+   la componente del viento en el nivel al que se recorre el tramo. El método no cambia: hora de
+   entrada + distancia ÷ GS.
+3. Editor de ejercicios: carga del viento por capa. El generador de tráfico calcula con el viento
+   que indique el instructor, para que los encuentros pedidos sigan siendo los del ejercicio.
+4. La strip muestra la componente aplicada en cada tramo (por ejemplo, «÷ 330 kt (300 + 30 de
+   cola)»).
+5. Pruebas: un tramo con viento de frente y otro de cola, y la invariancia de los ejercicios sin
+   viento.
+6. Documentación: RF-1.5 y RN-4.3 en `docs/REQUISITOS.md`, la limitación «Sin viento» de
+   `data/README.md` y la forma del campo, que es la que lee el radar.
+
+**Criterios de aceptación.**
+
+- Un ejercicio sin viento da las mismas horas de paso que hoy: las pruebas actuales pasan sin
+  cambiar sus valores esperados.
+- Con viento, la GS de cada tramo cambia según la componente en su nivel, y la strip la muestra.
+- Un ejercicio con viento se guarda, se reabre, se imprime y se corrige en la prueba con el mismo
+  viento.
+- Los ejercicios guardados antes del cambio se abren sin errores.
+
+**Decisiones pendientes.**
+
+- Cómo se calcula la componente. Puede salir del rumbo de cada tramo, que se obtiene de las
+  coordenadas de sus fixes (las tienen todos los de los procedimientos SUR, salvo el punto de
+  altitud 4000FT). También puede ser una componente de frente o de cola que el instructor da por
+  capa, más fácil de reproducir a mano en el ejercicio en papel.
+- Si solo cuenta la componente a lo largo del tramo (RN-4.3) o también el viento cruzado, que
+  reduce la GS.
+- Si la dirección del viento es verdadera, como en el pronóstico de altura, o magnética.
+- Cuántas capas tiene un ejercicio y en qué niveles.
+- Si la velocidad asignada por instrucción es respecto del aire, y se le aplica el viento, o
+  respecto del suelo, como hoy.
+
 ---
 
 ## Maybe
 
-### M-02 · Configuración NORTE
-
-Incorporar los procedimientos de la configuración NORTE. Hoy solo la configuración SUR, pista 17L,
-tiene procedimientos con detalle, y la mayoría de los escenarios previstos son NORTE.
-
-### M-03 · Viento en el cálculo de la velocidad sobre el suelo
-
-Hoy la GS es la velocidad de la tabla de performance. Modelar viento por nivel permitiría
-ejercicios más realistas, a costa de más datos por ejercicio.
-
-### M-05 · Velocidad máxima publicada por fix
-
-La velocidad máxima de cada tramo se guarda pero el motor no la impone.
-
 ### M-06 · Mínimas de separación de la dependencia
 
-Reemplazar las mínimas provisionales (OACI) en ruta, radar y vertical por las de la dependencia,
-cuando ATC las entregue (pendiente P-03).
+Fuera de los IAF, la detección de conflictos mide con los valores genéricos de OACI (Doc 4444):
+5 NM de separación radar dentro del TMA, 5 min en ruta y 1000 ft en vertical
+(`provisionalMinima.ts`), y el informe los marca como provisionales. Si la dependencia aplica esos
+mismos valores, basta con confirmarlo y quitar la marca; si aplica otros, se cargan en la base y se
+editan desde `/admin`. El 20 de diciembre de 2026 el ATC comentó que no es necesario, y el usuario
+decidió conservar el ítem.
 
 ### M-07 · Gestión de cuentas y roles desde la aplicación
 
-Hoy las cuentas y los roles se crean a mano en la consola de Firebase.
-
-### M-08 · Seguimiento del alumno en vivo
-
-Que el instructor vea el avance del alumno durante el ejercicio, en lugar de recibir la entrega al
-final.
-
-### M-09 · Catálogo de conflictos tipo para el generador
-
-El generador acierta el número de encuentros pedido, pero no distingue si el ejercicio resultante
-tiene valor didáctico. Un catálogo de conflictos tipo permitiría pedir situaciones concretas.
+Las cuentas se crean a mano en la consola de Firebase, y el rol (`admin` o `instructor`) se asigna
+en su documento de `users`, que las reglas no dejan escribir desde la aplicación. Gestionarlos
+desde `/admin` permitiría dar de alta instructores y alumnos sin entrar a la consola.
 
 ### M-10 · Ayuda por campo en los formularios de /admin
 
@@ -682,6 +773,13 @@ MORPA 177° derecha, TEGEB 177° izquierda y UGOLA 177° derecha) y de SEDPA (17
 está en `holdings`; el alejamiento es de 4 NM, salvo DABIT con 6 NM. Sirven de comparación: el
 valor que se carga es el de la carta, confirmado por el ATC.
 
+### M-13 · Curvas de nivel y terreno 3D en el mapa
+
+Curvas de nivel en pies, calculadas en el navegador desde la elevación del mapa (`relieve.bin`,
+plugin `maplibre-contour`, BSD-3), y una vista inclinada con el terreno en 3D. Dan más detalle
+cerca del TMA que el relieve actual, de unos 2 km, a cambio de más cálculo en el navegador y de
+una carta que ya no se lee en planta.
+
 ### M-14 · Sectores de control del TMA
 
 El traspaso entre sectores del simulador radar (su M-01) necesita los polígonos de los sectores de
@@ -689,10 +787,3 @@ control del TMA Santiago y la dependencia a la que pertenece cada uno (`units`).
 Firestore, y la fuente la define el ATC: el AIP (ENR 2.1) o la documentación de la dependencia. Se
 separó de M-12 al pasar este a Next como N-23, y usa la misma colección `airspaces`. Se promueve
 cuando el radar promueva su M-01.
-
-### M-13 · Curvas de nivel y terreno 3D en el mapa
-
-Curvas de nivel en pies, calculadas en el navegador desde la elevación del mapa (`relieve.bin`,
-plugin `maplibre-contour`, BSD-3), y una vista inclinada con el terreno en 3D. Dan más detalle
-cerca del TMA que el relieve actual, de unos 2 km, a cambio de más cálculo en el navegador y de
-una carta que ya no se lee en planta.
