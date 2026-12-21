@@ -778,6 +778,66 @@ ATC pidió pasar el ítem a Next el 20 de diciembre de 2026.
 - Si la velocidad asignada por instrucción es respecto del aire, y se le aplica el viento, o
   respecto del suelo, como hoy.
 
+### N-26 · Modo clase: strips para enseñar
+
+**Etiqueta.** ATC
+
+**Contexto.** El ATC da sus clases sobre la planilla `01modelo FPV.xlsx`. Cada ejercicio tiene su
+enunciado (`EX5`) y su corrida trabajada en clase (`5RUN`), con los mismos vuelos. En la corrida:
+
+- las strips están ordenadas en dos columnas, la del sector en que viene cada vuelo y la del
+  siguiente;
+- están coloreadas: gris las salidas, amarillo y naranjo las llegadas;
+- las horas y los niveles están tachados con líneas dibujadas (73 en `5RUN`) y reescritos al lado;
+- hay notas en rojo en el margen, como «PEDIR: PREGUNTAR ESTIMADA, POSICIÓN, NIVEL» o «LÍMITE /
+  RUTA / NIVEL».
+
+La aplicación tiene la strip, el motor de instrucciones y los modos Prueba y Práctica, que son
+para el alumno. Ninguno deja mover una strip, colorearla ni tachar y reescribir un dato a mano. El
+usuario pidió el modo el 20 de diciembre de 2026. El detalle está en
+[PLAN_MODO_CLASE.md](PLAN_MODO_CLASE.md).
+
+**Alcance.** Tres etapas (PLAN_MODO_CLASE.md §6). Cada una se revisa con el ATC antes de la
+siguiente.
+
+1. **Tablero a mano:**
+   - las strips de los dos sectores en dos bahías, que se mueven con mouse, pantalla táctil o
+     teclado;
+   - separadores y color de fondo;
+   - tachar y reescribir cualquier casilla, en tinta azul o roja;
+   - marcador y notas en el margen;
+   - cabecera con hora, QNH, nivel de transición, VMC y frecuencias;
+   - deshacer, pantalla completa para proyector y guardado en el equipo.
+2. **Ayuda del sistema:** instruir con recálculo, mostrar cómo se calcula una hora y mostrar los
+   conflictos cuando el instructor quiera.
+3. **Banco y momentos:**
+   - guardar la corrida en Firestore para prepararla antes de la clase;
+   - momentos para avanzar y retroceder;
+   - imprimir y exportar a Excel.
+4. Pruebas del modelo de marcas, del orden del tablero y de una marca sobre un fix recalculado.
+
+**Criterios de aceptación.**
+
+- Desde un ejercicio del banco, el instructor reproduce en pantalla una corrida como `2RUN`: orden,
+  colores, tachados, valores reescritos y notas.
+- Mover, tachar, reescribir y colorear funciona con mouse, pantalla táctil y teclado, y se puede
+  deshacer.
+- Las marcas no cambian el ejercicio guardado ni el cálculo del motor.
+- El ATC lo probó en un proyector y se lee desde el fondo de la sala.
+
+**Decisiones pendientes.**
+
+- Las preguntas al ATC de PLAN_MODO_CLASE.md §7:
+  - qué significaba cada color y la barra celeste;
+  - si usa siempre dos strips por vuelo;
+  - qué tacha más;
+  - qué frases quiere listas;
+  - si prefiere que el sistema recalcule o calcular él;
+  - si prepara la corrida antes de la clase;
+  - con qué proyecta.
+- Nombre del modo («Clase») y su ruta.
+- Librería para arrastrar y soltar (propuesta: `@dnd-kit`, MIT).
+
 ---
 
 ## Maybe

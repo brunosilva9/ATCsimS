@@ -1,0 +1,246 @@
+# Plan del modo clase: strips para enseñar
+
+Propuesta del 20 de diciembre de 2026, para revisar con el ATC antes de implementar. Ítem del
+backlog: N-26.
+
+## 1. Objetivo
+
+El instructor da la clase con las strips en pantalla, proyectadas, en lugar de la planilla
+Excel. Mientras explica, ordena las fichas, las colorea, tacha una hora o un nivel y escribe el
+nuevo, y anota en el margen. Es lo que hoy hace a mano en `01modelo FPV.xlsx` al pasar de un
+ejercicio a su corrida resuelta.
+
+El modo clase se suma a los dos que ya existen, que son del alumno:
+
+| Modo | Quién lo usa | Quién calcula | Qué se puede hacer |
+|---|---|---|---|
+| Prueba | El alumno | El alumno | Rellenar la ficha en blanco. El sistema no ayuda. |
+| Práctica | El alumno | El sistema | Instruir. El sistema recalcula y muestra los conflictos. |
+| **Clase** (nuevo) | El instructor, frente al curso | El instructor, con el sistema si lo pide | Mover, colorear, tachar, reescribir y anotar. Mostrar cómo se calcula una hora. |
+
+## 2. Cómo se hace hoy en papel
+
+Revisión de `basedatos/01modelo FPV.xlsx` y `basedatos/referencia.jpeg` (inventario en
+`basedatos/INVENTARIO.md` §4 y §4b), hecha el 20 de diciembre de 2026.
+
+**Enunciado y corrida.** Cada ejercicio tiene dos hojas: el enunciado (`EX5`, `EX6`) y la corrida
+trabajada en clase (`5RUN`, `6RUN`), con los mismos vuelos y los mismos colores. Hay seis
+corridas, de `1RUN` a `6RUN`. Lo que agrega la corrida es lo que hizo el instructor: horas y
+niveles tachados y reescritos, aproximaciones asignadas y notas.
+
+**Tablero.**
+
+- Dos strips por vuelo, una al lado de la otra: la del sector en que viene y la del siguiente. En
+  `2RUN`, LAN715 tiene a la izquierda VULBI → UGOLA por UL322 y a la derecha UGOLA → TEGEB con la
+  aproximación Y17L. En `referencia.jpeg` (ACC), LVCTX tiene ANGOD → ANDIX y MUNEP → CHI.
+- Una cabecera con la hora (11:32 en `2RUN`, en verde), el QNH (Q1014 HPA, en celeste), el nivel
+  de transición (TL110, en naranjo), VMC y las frecuencias (TWR 118,1; 129,7).
+- Una barra celeste que separa un grupo de strips del resto.
+
+**Colores de la strip.**
+
+- Gris: las salidas (DGO6, DONTI6A, VTN6, DOMINGO6).
+- Amarillo y naranjo: las llegadas. El naranjo parece marcar el grupo que se está secuenciando: en
+  `5RUN` son LXP903, CCPVE y LAN775, los tres con una restricción sobre TEGEB (EAT1132,
+  TEGEB1127, TEGEB>1122). Hay que confirmarlo con el ATC.
+- Celeste en la casilla de ruta: una restricción escrita, como «TEGEB<1132».
+- Marcador amarillo sobre un dato, como el indicativo EJERCITOC de `referencia.jpeg`.
+
+**Tachado y reescritura.**
+
+- Los tachados son líneas rectas dibujadas sobre la hoja: 44 en `2RUN` y 73 en `5RUN`. Se tacha
+  el nivel o la hora, sin borrarlos, y el valor nuevo se escribe al lado o debajo.
+- En papel, la hora se escribe con la hora en grande y los minutos como exponente. La revisada va
+  debajo de la estimada (11²¹ sobre 20).
+
+**Lo que escribe el instructor, en rojo.**
+
+- En la strip: la aproximación asignada (IY17L, Y17L) o un nivel (5000).
+- En el margen, notas para el alumno: «PEDIR: PREGUNTAR ESTIMADA, POSICIÓN, NIVEL», «NOTIFIQUE:
+  DEJANDO», «LÍMITE / RUTA / NIVEL» y «VELOCI / AJUSTAR».
+
+**Material de referencia.** Cada hoja de ejercicio trae imágenes de las tablas de postación del
+punto de transferencia (EROLO–ANDIX, PANEX): la distancia de cada fix y los minutos a 240, 300,
+360, 420 y 480 kt.
+
+## 3. Qué ya existe en la aplicación
+
+| Pieza | Dónde | Sirve para |
+|---|---|---|
+| Strip por sector, APP o ACC, del fix de entrada al de transferencia | `FlightProgressStrip.tsx`, `stripData.ts` | Las dos strips de cada vuelo |
+| Hora impresa, a mano o tachada; nivel tachado; marcador | `StripPrimitives.tsx` | Dibujar las marcas |
+| Instrucciones con recálculo: nivel, velocidad, vector, directo, espera y transferencia. La estimada original queda tachada y la revisada en azul | `core` (`applyInstruction`), `InstructionPanel.tsx` | Cambiar una variable y que el sistema reescriba |
+| Cómo se llega a cada hora («VTN 1132 + 16,2 NM ÷ 240 kt = 4,0 min → 1136») | `fixDetail` en `FlightProgressStrip.tsx` | Mostrar el cálculo en clase |
+| Banco de ejercicios y enlace con el ejercicio | `scenarios` en Firestore, `#/exercise?e=…` | Abrir la clase desde un ejercicio |
+| Impresión y Excel | `/print`, `printWorkbook.ts` | Imprimir la corrida |
+
+Falta todo lo propio de la clase: reordenar strips, tachar y reescribir cualquier casilla a mano,
+colorear, anotar, la cabecera del tablero y guardar lo hecho.
+
+## 4. Propuesta
+
+### 4.1 Dónde vive
+
+Un botón **Dar la clase** en el editor y en el banco de ejercicios abre el tablero en una pestaña
+nueva, a pantalla completa. Lo usa solo un instructor o un admin: el alumno no lo ve, y el
+ejercicio guardado no cambia.
+
+### 4.2 El tablero
+
+- **Cabecera:** la hora del ejercicio, el QNH, el nivel de transición, VMC o IMC y las frecuencias.
+  Sale del ejercicio, y el instructor la cambia durante la clase.
+- **Bahías:** dos columnas, como la planilla. A la izquierda la strip del sector en que viene cada
+  vuelo; a la derecha, la del sector siguiente. Se puede mostrar solo una.
+- **Mover:** cada strip se arrastra dentro de su bahía o a la otra, con mouse o con el dedo. Con
+  teclado, se elige la strip y se mueve con Alt + ↑ / ↓.
+- **Separadores:** barras de color que se insertan y se mueven como una strip, para agrupar.
+- **Para proyector:** tamaño de letra ajustable y colores de papel, que no cambian con el tema
+  claro u oscuro.
+
+### 4.3 Marcas a mano
+
+Al tocar una casilla aparece una barra con estas acciones:
+
+- **Tachar.** El valor queda visible, cruzado, como en papel.
+- **Escribir.** Una hora, un nivel, una velocidad, un fix o un texto libre. El valor anterior queda
+  tachado solo.
+- **Color de la tinta:** azul de lápiz, o rojo del instructor.
+- **Marcador** sobre la casilla.
+
+Además:
+
+- **Color de fondo** de la strip: gris, amarillo, naranjo y los que pida el ATC.
+- **Notas en el margen**, con las frases de la planilla listas para elegir («PEDIR: PREGUNTAR
+  ESTIMADA, POSICIÓN, NIVEL», «LÍMITE / RUTA / NIVEL»…) o con texto libre.
+- **Deshacer y rehacer** (Ctrl + Z), y quitar una marca.
+
+Las marcas son una capa sobre la strip calculada. No cambian el cálculo ni el ejercicio, y el
+sistema no las corrige, como en papel.
+
+### 4.4 Con ayuda del sistema
+
+- **Instruir.** El instructor da una instrucción y el motor recalcula, como en Práctica: tacha las
+  estimadas que cambian y escribe las nuevas. Las marcas a mano se conservan.
+- **Mostrar el cálculo** de una hora, con el detalle que ya tiene la strip, para explicarlo en
+  voz alta.
+- **Conflictos.** Se muestran cuando el instructor quiere que el curso los vea.
+
+### 4.5 Guardar y repetir la clase
+
+- El tablero se guarda solo en el equipo mientras se trabaja: orden, colores, marcas, notas y
+  hora.
+- Con **Guardar en el banco**, el instructor prepara la corrida en su casa y la abre en la sala.
+- **Momentos:** fotos del tablero a una hora (11:32, 11:39) para avanzar y retroceder durante la
+  clase, como las hojas `RUN`.
+- **Imprimir o exportar a Excel** el tablero tal como quedó.
+
+### 4.6 Fuera de este plan
+
+Se registran aparte si el ATC los pide:
+
+- trazo libre con lápiz sobre la strip;
+- que los alumnos vean el tablero en sus equipos, en vivo;
+- las tablas de postación como panel de referencia, que no están en Firestore.
+
+## 5. Modelo de datos
+
+El tablero es una capa sobre el ejercicio, no una copia. Cada marca apunta a la casilla por el
+fix y el dato, no por su posición: si una instrucción recalcula el vuelo, la marca sigue en su
+fix. Si el fix desaparece (un directo), la marca se lista aparte y no se pierde.
+
+```ts
+interface ClassBoard {
+  readonly id: string;
+  readonly scenarioId: string;
+  readonly clock: UtcMinutes;
+  readonly header: { qnhHpa: number; transitionLevel: string; vmc: boolean; frequencies: string[] };
+  /** Cada bahía, con sus strips y separadores en el orden del tablero. */
+  readonly bays: readonly { id: string; items: readonly BoardItem[] }[];
+  /** Color de fondo de cada strip, por su clave (vuelo + sector). */
+  readonly stripFill: Readonly<Record<string, StripFill>>;
+  /** En el orden en que se hicieron: permite deshacer y repetir. */
+  readonly marks: readonly Mark[];
+  readonly notes: readonly Note[];
+  /** Etapa 2: instrucciones aplicadas por el motor. */
+  readonly instructions: readonly Instruction[];
+}
+
+type BoardItem =
+  | { kind: 'strip'; flightId: string; sector: 'current' | 'next' }
+  | { kind: 'separator'; id: string; color: SeparatorColor; label?: string };
+
+interface Mark {
+  readonly stripKey: string;
+  /** El dato: nivel, velocidad, ruta, indicativo… o la hora o el nombre de un fix. */
+  readonly cell: { field: StripField; fix?: string };
+  readonly op: 'strike' | 'write' | 'highlight';
+  readonly value?: string;
+  readonly ink: 'pen' | 'red';
+  readonly at: number;
+}
+```
+
+Si se guarda en el banco, va en una colección nueva (por ejemplo `classBoards`), que lee y
+escribe un instructor. `scenarios` no cambia: la importa el simulador radar.
+
+## 6. Etapas
+
+Cada etapa se revisa con el ATC antes de empezar la siguiente.
+
+1. **Tablero a mano:**
+   - strips de los dos sectores en dos bahías;
+   - mover y separar;
+   - color de fondo;
+   - tachar y reescribir;
+   - marcador y notas;
+   - cabecera;
+   - deshacer;
+   - pantalla completa;
+   - guardado en el equipo.
+2. **Ayuda del sistema:** instruir con recálculo, mostrar el cálculo, conflictos a pedido y la hora
+   del ejercicio.
+3. **Banco y momentos:** guardar la corrida en Firestore, momentos, imprimir y Excel.
+
+## 7. Preguntas para el ATC
+
+1. Qué significaban en sus clases el gris, el amarillo, el naranjo, el verde y el celeste.
+   También si prefiere colores libres o un significado fijo con leyenda.
+2. Qué separa la barra celeste del tablero.
+3. Si en clase usa siempre las dos strips de cada vuelo, o depende de si el ejercicio es de APP o
+   de ACC.
+4. Qué tacha y reescribe más: horas, niveles, velocidades, ruta, EAT o aproximación. También qué
+   abreviaturas usa en la strip (por ejemplo, «SD» en la salida de OGRO en `2RUN`).
+5. Qué frases quiere tener listas para el margen, además de las de la planilla.
+6. Si al cambiar un nivel o una velocidad prefiere que el sistema recalcule, o calcular él en voz
+   alta y pedir el cálculo solo cuando quiera mostrarlo.
+7. Si prepara la corrida antes de la clase o la hace en vivo. Eso define si los momentos entran
+   en la etapa 1.
+8. Con qué proyecta: computador con mouse, pantalla táctil o tableta con lápiz. Eso decide el
+   arrastre y si hace falta el trazo libre.
+9. Si usa las tablas de postación en clase.
+
+## 8. Decisiones de desarrollo
+
+- **Nombre y ruta:** «Clase», en `/clase`, abierta desde el editor y el banco.
+- **Arrastrar y soltar:** `@dnd-kit` (licencia MIT). Funciona con mouse, pantalla táctil y
+  teclado; el arrastre nativo del navegador no funciona con el dedo. La vista se carga bajo
+  demanda, como el mapa, así que no pesa en la carga inicial.
+- **Colección y reglas:** la colección del banco de corridas y su regla en `firestore.rules`, en la
+  etapa 3.
+
+## 9. Riesgos
+
+| Riesgo | Mitigación |
+|---|---|
+| Terminar en una herramienta de dibujo | Marcas estructuradas primero. El trazo libre, solo si el ATC lo necesita. |
+| Una marca a mano queda sobre un dato que el motor recalculó | La marca va por fix y dato, no por posición. Si el fix desaparece, se lista aparte. |
+| No se lee desde el fondo de la sala | Tamaño ajustable y colores de papel. Prueba con el ATC en un proyector real en la etapa 1. |
+| Arrastre torpe en pantalla táctil | Librería con soporte táctil, y moverlas con botones como alternativa. |
+
+## 10. Pruebas
+
+- **Del modelo:** aplicar, deshacer y repetir marcas; mover strips y separadores; guardar y
+  leer el tablero.
+- **De la strip con marcas:** el valor tachado sigue visible y el nuevo se ve en su tinta.
+- **Marca sobre un fix recalculado:** después de una instrucción, la marca sigue en su fix.
+- **Con el ATC:** reproducir `2RUN` desde su ejercicio.
