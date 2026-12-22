@@ -906,6 +906,75 @@ revisarlo con el ATC en un proyector antes de pasar a la etapa 2.
   - qué frases quiere tener listas para el margen;
   - si usa las tablas de postación en clase.
 
+### N-27 (M-11) · Geometría de las esperas
+
+**Etiqueta.** ATC
+
+**Contexto.** El simulador radar va a poder dejar una aeronave en espera (su N-21), y para volar
+la espera publicada de un fix necesita su forma. El ATC comentó el 22 de diciembre de 2026 que
+varios fixes tienen la espera estandarizada: un circuito a 220 kt, con virajes a la derecha en unos
+y a la izquierda en otros.
+
+En Firestore, leído el 22 de diciembre de 2026, hay 9 esperas (DABIT, IVANN, KADAK, MORPA, PADOP,
+PEFOR, TBN, TEGEB y UGOLA), todas editadas desde `/admin`. Tienen nivel inferior, superior y MCL,
+pero ninguna tiene rumbo de acercamiento, sentido del viraje ni largo del tramo. El AIP no las
+describe en texto: cada espera está dibujada en las cartas STAR e IAC de SCEL (AD 2), con esos tres
+datos y, en algunas, la velocidad máxima.
+
+radarsimchile (ver N-03) trae la geometría de 7 esperas, que sirven de comparación:
+
+| Espera | Acercamiento | Viraje | Tramo | En `holdings` |
+|---|---|---|---|---|
+| DABIT | 177° | derecha | 6 NM | sí |
+| KADAK | 021° | izquierda | 4 NM | sí |
+| MORPA | 177° | derecha | 4 NM | sí |
+| TEGEB | 177° | izquierda | 4 NM | sí |
+| UGOLA | 177° | derecha | 4 NM | sí |
+| SEDPA | 177° | izquierda | 4 NM | no |
+| VTN | 175° | derecha | 4 NM | no |
+
+De la base faltan IVANN, PADOP, PEFOR y TBN. Los niveles de radarsimchile no coinciden con los de
+la base (KADAK desde 10000 ft contra 14000–16000; MORPA desde 12000 contra 13000–16000). Los de la
+base son los del ATC y este ítem no los toca.
+
+Este ítem no bloquea al radar: donde no hay espera publicada, el radar vuela la espera estándar.
+
+**Alcance.**
+
+1. Campos opcionales en `HoldingPattern` (`packages/core/src/types.ts`):
+   - `inboundCourseDeg`: rumbo magnético de acercamiento, de 1 a 360;
+   - `turn`: `'L'` o `'R'`;
+   - `legMinutes`: tiempo de alejamiento, o `legNm` si la espera se publica por distancia;
+   - `maxIasKt`: velocidad máxima publicada.
+
+   Son `?:`: una espera sin geometría sigue siendo válida y quiere decir que la base no tiene su
+   forma.
+2. Los campos en el esquema de `/admin` (`AdminSchema.ts`), con su rango. La definición de la
+   colección se actualiza: el radar la usa para volar la espera.
+3. Regla de integridad (`integrity.ts`): una espera con rumbo, viraje o tramo trae los tres, y no
+   trae a la vez `legMinutes` y `legNm`.
+4. El ATC carga los valores desde las cartas en `/admin`, empezando por las esperas de las STAR
+   (DABIT, KADAK, MORPA, UGOLA y TEGEB), y decide si se agregan SEDPA, VTN u otras.
+5. `data/README.md` y `docs/MODELO_DATOS.md` describen los campos.
+6. Versión nueva de core con el tipo, para que el radar lo use. El tag lo empuja el usuario.
+
+**Criterios de aceptación.**
+
+- En `/admin` se carga y se corrige la geometría de una espera, y el formulario rechaza un rumbo
+  fuera de 1–360 o una espera con rumbo y sin viraje.
+- Las esperas de las STAR tienen su geometría en Firestore, confirmada por el ATC con la carta.
+- core publica el tipo en una versión nueva.
+
+**Decisiones pendientes.**
+
+- Tramo en minutos o en NM. Propuesta: minutos, como lo dice la carta (1 min hasta 14000 ft y
+  1,5 min por encima), y NM solo para la espera que se publique así.
+- Velocidad: la de cada carta, cuando la trae. Para las demás, la que use la dependencia (el ATC
+  habló de 220 kt); esa regla la aplica el radar en su N-21.
+- Qué esperas se agregan además de las 9 (SEDPA y VTN están en radarsimchile y no en la base).
+
+**Depende de.** Nada.
+
 ---
 
 ## Maybe
@@ -937,18 +1006,14 @@ La definición de cada colección (N-08) explica la colección completa, pero no
 «Alcance» o «Fixes donde se exige» siguen sin explicación en el formulario de edición. Una ayuda
 breve junto a cada campo reduciría los errores de carga del ATC.
 
-### M-11 · Geometría de esperas y aproximaciones
+### M-11 · Geometría de las aproximaciones
 
 **Etiqueta.** ATC
 
-Las 9 esperas solo tienen niveles, y las 9 aproximaciones, IAF y DA/MDA. Para que el simulador
-radar las vuele hacen falta el rumbo de acercamiento, el sentido de viraje y el alejamiento de cada
-espera, y el curso final, el FAF/FAP, el ángulo de senda y el umbral de cada aproximación. Se
-promueve cuando el radar promueva su M-02. radarsimchile (ver N-03) trae rumbo de acercamiento,
-sentido de viraje y alejamiento de 5 de las 9 esperas (DABIT 177° derecha, KADAK 021° izquierda,
-MORPA 177° derecha, TEGEB 177° izquierda y UGOLA 177° derecha) y de SEDPA (177° izquierda), que no
-está en `holdings`; el alejamiento es de 4 NM, salvo DABIT con 6 NM. Sirven de comparación: el
-valor que se carga es el de la carta, confirmado por el ATC.
+Las 9 aproximaciones solo tienen tipo, IAF y DA/MDA. Para que el simulador radar las vuele hacen
+falta el curso final, el FAF/FAP, el ángulo de senda y el umbral de cada una. El radar las necesita
+para el punto 5 de su N-17. La parte de las esperas pasó a Next como N-27 el 22 de diciembre de
+2026.
 
 ### M-13 · Curvas de nivel y terreno 3D en el mapa
 
