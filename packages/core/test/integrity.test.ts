@@ -105,6 +105,27 @@ describe('checkIntegrity', () => {
     expect(issues.some((i) => i.level === 'fail' && i.message.includes('holding CCC'))).toBe(true);
   });
 
+  it('la forma de la espera va completa: acercamiento con virajes, y alejamiento en una sola unidad (N-27)', () => {
+    const dataset = baseDataset();
+    const plain: HoldingPattern = { fix: 'CCC', lowerLevelFt: 9000, upperLevelFt: 12000, mclFt: null, note: null };
+    const failsOf = (h: HoldingPattern) => checkIntegrity({ ...dataset, holdings: [h] }).filter((i) => i.level === 'fail').map((i) => i.message);
+    // Sin forma, con forma completa y con forma sin alejamiento (el estándar): todo válido.
+    expect(failsOf(plain)).toEqual([]);
+    expect(failsOf({ ...plain, inboundCourseDeg: 177, turn: 'R', legMinutes: 1, maxIasKt: 220 })).toEqual([]);
+    expect(failsOf({ ...plain, inboundCourseDeg: 21, turn: 'L' })).toEqual([]);
+    expect(failsOf({ ...plain, inboundCourseDeg: 360, turn: 'L', legNm: 4 })).toEqual([]);
+    // Solo la velocidad, sin forma: la carta puede publicarla sola.
+    expect(failsOf({ ...plain, maxIasKt: 210 })).toEqual([]);
+
+    expect(failsOf({ ...plain, inboundCourseDeg: 177 })).toEqual(['holding CCC: el acercamiento y los virajes van juntos (falta el sentido de los virajes)']);
+    expect(failsOf({ ...plain, turn: 'L' })).toEqual(['holding CCC: el acercamiento y los virajes van juntos (falta el acercamiento)']);
+    expect(failsOf({ ...plain, legMinutes: 1 })).toEqual(['holding CCC: el alejamiento va con el acercamiento y los virajes']);
+    expect(failsOf({ ...plain, inboundCourseDeg: 177, turn: 'R', legMinutes: 1, legNm: 4 })).toEqual([
+      'holding CCC: el alejamiento va en minutos o en NM, no en los dos',
+    ]);
+    expect(failsOf({ ...plain, inboundCourseDeg: 0, turn: 'R' })).toEqual(['holding CCC: acercamiento 0 fuera de 1 a 360']);
+  });
+
   it('detecta una tupla de separation duplicada', () => {
     const dataset = baseDataset();
     const dup: SeparationMinimum = { ...dataset.separation[0]! };

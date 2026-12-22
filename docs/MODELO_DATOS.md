@@ -189,6 +189,11 @@ Fuente: hoja `HLDNG`.
 espera { fijo, nivel_inferior_ft, nivel_superior_ft, fijos_alternos: [], observaciones }
 ```
 
+La hoja `HLDNG` no trae la forma de la espera. En Firestore, `holdings` la tiene como campos
+opcionales que carga el ATC desde las cartas (N-27): rumbo magnético de acercamiento
+(`inboundCourseDeg`), sentido de los virajes (`turn`, `R` o `L`), alejamiento en minutos
+(`legMinutes`) o en NM (`legNm`) y velocidad máxima (`maxIasKt`). Ver `data/README.md`.
+
 Constante del TMA que acompaña: **altitud de transición 10000 ft**. Va en `configuracion_tma`, no
 en `espera`. El **nivel** de transición no es una constante — depende del QNH de cada ejercicio
 (1013 hPa o más → FL110, por debajo → FL115); ver `transitionLevelFor()` en `packages/core` y la

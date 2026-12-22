@@ -133,6 +133,29 @@ export function checkIntegrity(dataset: IntegrityDataset): readonly IntegrityIss
     }
   }
 
+  // 4b. Forma de la espera (N-27): el acercamiento y los virajes van juntos, porque uno sin el otro
+  // no dice de que lado del fix queda el circuito. El alejamiento es opcional (sin el, el estandar
+  // por nivel), pero no tiene sentido sin la forma, y va en minutos o en NM, no en los dos.
+  for (const h of dataset.holdings) {
+    const course = h.inboundCourseDeg !== undefined;
+    const turn = h.turn !== undefined;
+    if (course !== turn) {
+      fail(`holding ${h.fix}: el acercamiento y los virajes van juntos (falta ${course ? 'el sentido de los virajes' : 'el acercamiento'})`);
+    }
+    if (!course && !turn && (h.legMinutes !== undefined || h.legNm !== undefined)) {
+      fail(`holding ${h.fix}: el alejamiento va con el acercamiento y los virajes`);
+    }
+    if (h.legMinutes !== undefined && h.legNm !== undefined) {
+      fail(`holding ${h.fix}: el alejamiento va en minutos o en NM, no en los dos`);
+    }
+    if (h.inboundCourseDeg !== undefined && !(h.inboundCourseDeg >= 1 && h.inboundCourseDeg <= 360)) {
+      fail(`holding ${h.fix}: acercamiento ${h.inboundCourseDeg} fuera de 1 a 360`);
+    }
+    if (h.turn !== undefined && h.turn !== 'L' && h.turn !== 'R') {
+      fail(`holding ${h.fix}: virajes «${String(h.turn)}» no es L ni R`);
+    }
+  }
+
   // 5. Minimas de separacion: toda combinacion debe resolver a un solo valor
   const seenSeparation = new Set<string>();
   for (const s of dataset.separation) {

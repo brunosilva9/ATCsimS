@@ -228,6 +228,24 @@ En `radars`, la velocidad de giro se llamaba `rpn` (error de transcripción) y a
 app renombra el campo al leer, así que cada documento queda migrado la primera vez que se guarda
 desde `/admin`; el simulador radar lee los dos nombres.
 
+**Forma de las esperas (N-27).** `holdings` tiene en Firestore estos campos opcionales, que no salen
+de ninguna planilla: el ATC los carga desde `/admin` (Esperas) con la carta de la STAR o de la
+aproximación. Una espera sin ellos sigue siendo válida y quiere decir que la base no tiene su forma.
+
+| Campo | Para qué |
+|---|---|
+| `inboundCourseDeg` | Rumbo magnético de acercamiento al fix, de 1 a 360 |
+| `turn` | Sentido de los virajes: `R` a la derecha (el estándar) o `L` a la izquierda |
+| `legMinutes` | Tiempo de alejamiento, como lo dice la carta |
+| `legNm` | Alejamiento en NM, solo para la espera que se publica por distancia |
+| `maxIasKt` | Velocidad máxima publicada (IAS) |
+
+El acercamiento y los virajes van juntos: la revisión de integridad rechaza uno sin el otro, un
+alejamiento sin forma y un alejamiento en minutos y en NM a la vez (`checkIntegrity` en `core`).
+Sin alejamiento vale el estándar (1 min hasta 14000 ft, 1,5 min encima) y sin velocidad, la tabla
+OACI. El motor de ATCsimS no usa la forma; la lee el simulador radar para volar la espera (su
+N-21), y sin ella vuela la estándar OACI.
+
 **Espacios aéreos y altitudes mínimas (N-23).** Dos colecciones que existen solo en Firestore: no
 tienen archivo en `data/` ni bloque en `tools/upload-firestore.js`, porque no salen de ninguna
 planilla y un espejo completo borraría lo cargado desde `/admin`. Se cargan desde `/admin`; la
@@ -316,7 +334,7 @@ Unidades: NM, pies, nudos, minutos, grados decimales (negativo S/W).
 | `airways.json` | 15 | extraído | Aerovías con su secuencia de fixes |
 | `runways.json` | 4 | extraído | 17L/17R/35L/35R de SCEL. En Firestore, además, el umbral de cada sentido (N-13) |
 | `approaches.json` | 9 | transcrito | IAC por pista y requisito SIVIGATS |
-| `holdings.json` | 9 | transcrito | Esperas con nivel inferior/superior y MCL |
+| `holdings.json` | 9 | transcrito | Esperas con nivel inferior/superior y MCL. En Firestore, además, la forma de la espera (N-27) |
 | `performance.json` | 13 | transcrito | **Velocidad por nivel: el modelo de vuelo del sistema** |
 | `separation.json` | 11 | transcrito | Mínimas de espaciamiento en aproximación |
 | `radars.json` | 3 | transcrito | Vigilancia ATS (AIP Chile ENR 1.6-7). En Firestore, además, la posición de la antena (N-13) |

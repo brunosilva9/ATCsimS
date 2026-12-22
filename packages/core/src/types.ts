@@ -161,6 +161,21 @@ export interface HoldingPattern {
   readonly upperLevelFt: number | null;
   readonly mclFt: number | null;
   readonly note: string | null;
+  /*
+   * La forma de la espera, como la dibuja la carta (N-27). No sale de ninguna planilla: la carga
+   * el ATC desde /admin. Ausente, la base no tiene la forma y el simulador radar vuela la estándar
+   * OACI. El motor de ATCsimS no la usa: sus horas de paso no dependen de la espera.
+   */
+  /** Rumbo magnético de acercamiento al fix, de 1 a 360. Va junto con `turn`. */
+  readonly inboundCourseDeg?: number;
+  /** Sentido de los virajes: `R` a la derecha (el estándar), `L` a la izquierda. */
+  readonly turn?: 'L' | 'R';
+  /** Tiempo de alejamiento publicado. Sin él ni `legNm`, el estándar: 1 min hasta 14000 ft y 1,5 min encima. */
+  readonly legMinutes?: number;
+  /** Alejamiento en NM, para la espera que se publica por distancia. No va junto con `legMinutes`. */
+  readonly legNm?: number;
+  /** Velocidad máxima publicada (IAS). Sin ella, la tabla OACI. */
+  readonly maxIasKt?: number;
 }
 
 export interface SeparationMinimum {

@@ -8,7 +8,7 @@
 
 import { describe, expect, it } from 'vitest';
 
-import { omitEmptyOptionals, schemaFor } from '../src/routes/AdminSchema.js';
+import { fieldProblems, omitEmptyOptionals, schemaFor } from '../src/routes/AdminSchema.js';
 
 const procedures = schemaFor('procedures')!;
 
@@ -71,5 +71,27 @@ describe('callsign radiotelefónico de los operadores (N-15)', () => {
     expect(empty).not.toHaveProperty('telephony');
     const loaded = omitEmptyOptionals(operators.fields, { icaoPrefix: 'LAN', name: 'LATAM Airlines Chile', country: 'Chile', telephony: 'LAN' });
     expect(loaded).toHaveProperty('telephony', 'LAN');
+  });
+});
+
+describe('forma de las esperas (N-27)', () => {
+  const holdings = schemaFor('holdings')!;
+  const ugola = { fix: 'UGOLA', lowerLevelFt: 9000, upperLevelFt: 12000, mclFt: null, note: null };
+
+  it('una espera sin forma se guarda sin los campos, no con null', () => {
+    const empty = omitEmptyOptionals(holdings.fields, { ...ugola, inboundCourseDeg: null, turn: null, legMinutes: null, legNm: null, maxIasKt: null });
+    expect(empty).toEqual(ugola);
+    const loaded = omitEmptyOptionals(holdings.fields, { ...ugola, inboundCourseDeg: 177, turn: 'R', legMinutes: 1, legNm: null, maxIasKt: null });
+    expect(loaded).toEqual({ ...ugola, inboundCourseDeg: 177, turn: 'R', legMinutes: 1 });
+  });
+
+  it('rechaza un acercamiento fuera de 1 a 360', () => {
+    expect(fieldProblems(holdings.fields, { ...ugola, inboundCourseDeg: 360 })).toEqual([]);
+    expect(fieldProblems(holdings.fields, { ...ugola, inboundCourseDeg: 0 })).toEqual(['Acercamiento (° magnéticos): 0 está fuera del rango 1 a 360']);
+    expect(fieldProblems(holdings.fields, { ...ugola, inboundCourseDeg: 361 })).toHaveLength(1);
+  });
+
+  it('los virajes se eligen de la lista, con la opción vacía de una espera sin forma', () => {
+    expect(holdings.fields.find((f) => f.key === 'turn')).toMatchObject({ type: 'select', options: ['', 'R', 'L'], optional: true });
   });
 });

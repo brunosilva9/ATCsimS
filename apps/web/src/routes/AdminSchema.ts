@@ -433,6 +433,8 @@ const LONGITUDE = { min: -180, max: 180 } as const;
 const DEGREES_EAST = { min: -180, max: 180 } as const;
 // `PositionSource` de core, con la opcion vacia de un dato sin declarar.
 const POSITION_SOURCES = ['', 'ourairports', 'aip', 'dependencia'];
+// `HoldingPattern.turn` de core, con la opción vacía de una espera sin forma cargada.
+const HOLD_TURNS = ['', 'R', 'L'];
 // `AirspaceType` de core.
 export const AIRSPACE_TYPES = ['FIR', 'TMA', 'CTR', 'RESTRICTED', 'DANGER', 'PROHIBITED'] as const;
 
@@ -635,11 +637,11 @@ export const ADMIN_SCHEMAS: readonly CollectionSchema[] = [
     definition: {
       impact: 'calculo',
       contains:
-        'Esperas publicadas: fix, nivel inferior y superior, y MCL.',
+        'Esperas publicadas: fix, nivel inferior y superior, y MCL. Cuando está cargada, también la forma que dibuja la carta: acercamiento magnético, sentido de los virajes, alejamiento (en minutos o en NM) y velocidad máxima.',
       usedFor:
-        'El MCL, o el nivel inferior si no hay MCL, es el piso del descenso de una STAR en ese fix: por eso una STAR termina a 5000 ft sobre TEGEB. La instrucción de espera no usa esta tabla: los minutos los indica el alumno.',
+        'El MCL, o el nivel inferior si no hay MCL, es el piso del descenso de una STAR en ese fix: por eso una STAR termina a 5000 ft sobre TEGEB. La instrucción de espera de ATCsimS no usa esta tabla: los minutos los indica el alumno. El simulador radar vuela la espera con la forma cargada cuando el controlador ordena esperar en el fix; sin forma, vuela la estándar OACI. Con los niveles avisa si el nivel autorizado queda fuera de la espera.',
       onEdit:
-        'Cambia los niveles calculados de las llegadas que pasan por ese fix, y con ellos la GS de los tramos siguientes.',
+        'Los niveles cambian los niveles calculados de las llegadas que pasan por ese fix, y con ellos la GS de los tramos siguientes. La forma no cambia ningún cálculo de ATCsimS: cambia cómo vuela la espera el simulador radar. El acercamiento y los virajes van juntos; sin alejamiento, el radar usa el estándar (1 min hasta 14000 ft y 1,5 min encima).',
       relations: [
         { collection: 'fixes', how: 'El fix de la espera.' },
         { collection: 'procedures', how: 'Las STAR que pasan por ese fix.' },
@@ -652,6 +654,12 @@ export const ADMIN_SCHEMAS: readonly CollectionSchema[] = [
       nm('upperLevelFt', 'Nivel superior (ft)', { nullable: true }),
       nm('mclFt', 'MCL (ft)', { nullable: true }),
       tx('note', 'Nota', { nullable: true }),
+      // La forma de la espera (N-27): opcional, porque una espera sin forma sigue siendo válida.
+      nm('inboundCourseDeg', 'Acercamiento (° magnéticos)', { nullable: true, optional: true, min: 1, max: 360 }),
+      sel('turn', 'Virajes (R derecha, L izquierda)', HOLD_TURNS, { nullable: true, optional: true }),
+      nm('legMinutes', 'Alejamiento (min)', { nullable: true, optional: true, min: 0.5, max: 5 }),
+      nm('legNm', 'Alejamiento (NM), si la carta lo da en distancia', { nullable: true, optional: true, min: 1, max: 30 }),
+      nm('maxIasKt', 'Velocidad máxima (kt IAS)', { nullable: true, optional: true, min: 100, max: 320 }),
     ],
   },
   {

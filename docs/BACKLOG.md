@@ -951,8 +951,9 @@ Este ítem no bloquea al radar: donde no hay espera publicada, el radar vuela la
    forma.
 2. Los campos en el esquema de `/admin` (`AdminSchema.ts`), con su rango. La definición de la
    colección se actualiza: el radar la usa para volar la espera.
-3. Regla de integridad (`integrity.ts`): una espera con rumbo, viraje o tramo trae los tres, y no
-   trae a la vez `legMinutes` y `legNm`.
+3. Regla de integridad (`integrity.ts`): el rumbo y el viraje van juntos, el tramo no va sin
+   ellos, y no van a la vez `legMinutes` y `legNm`. El tramo es opcional: sin él vale el estándar
+   por nivel, que es lo que dice una carta que no lo anota.
 4. El ATC carga los valores desde las cartas en `/admin`, empezando por las esperas de las STAR
    (DABIT, KADAK, MORPA, UGOLA y TEGEB), y decide si se agregan SEDPA, VTN u otras.
 5. `data/README.md` y `docs/MODELO_DATOS.md` describen los campos.
@@ -965,12 +966,23 @@ Este ítem no bloquea al radar: donde no hay espera publicada, el radar vuela la
 - Las esperas de las STAR tienen su geometría en Firestore, confirmada por el ATC con la carta.
 - core publica el tipo en una versión nueva.
 
+**Avance.** El 22 de diciembre de 2026 quedaron hechos los puntos 1, 2, 3 y 5: los cinco campos en
+el tipo y en `/admin` › Esperas, con su rango (acercamiento de 1 a 360, virajes de una lista), la
+regla de integridad y la documentación. El simulador radar ya lee esos campos de Firestore y vuela
+la espera publicada en cuanto el ATC los cargue (su N-21, en verificación). Falta el punto 4, la
+carga desde las cartas, y el 6, la versión de core: el radar no la necesita para volar la espera,
+solo para tener el tipo.
+
+**Decisiones.**
+
+- Tramo: los dos campos, como se propuso. Minutos, como lo dice la carta, y NM solo para la espera
+  que se publique así. Sin ninguno, el estándar por nivel.
+- Velocidad: la de cada carta, cuando la trae; para las demás, la tabla OACI (230 kt hasta
+  14000 ft, 240 kt hasta FL200 y 265 kt encima). Lo decidió el usuario el 22 de diciembre de 2026
+  para el N-21 del radar.
+
 **Decisiones pendientes.**
 
-- Tramo en minutos o en NM. Propuesta: minutos, como lo dice la carta (1 min hasta 14000 ft y
-  1,5 min por encima), y NM solo para la espera que se publique así.
-- Velocidad: la de cada carta, cuando la trae. Para las demás, la que use la dependencia (el ATC
-  habló de 220 kt); esa regla la aplica el radar en su N-21.
 - Qué esperas se agregan además de las 9 (SEDPA y VTN están en radarsimchile y no en la base).
 
 **Depende de.** Nada.
