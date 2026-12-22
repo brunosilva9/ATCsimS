@@ -180,7 +180,6 @@
 .button:focus-visible,
 .iconButton:focus-visible,
 .select:focus-visible,
-.writeInput:focus-visible,
 .noteInput:focus-visible,
 .ink:focus-visible,
 .swatch:focus-visible,
@@ -203,7 +202,6 @@
   gap: 4px;
 }
 
-.writeInput,
 .noteInput {
   min-height: 30px;
   padding: 3px 8px;
@@ -212,20 +210,6 @@
   font-family: var(--font-data);
   font-size: 15px;
   font-weight: 600;
-}
-
-/* El campo se escribe en la tinta elegida, sobre papel: así se ve igual que en la strip. */
-.writeInput {
-  width: 140px;
-  background: var(--paper);
-}
-
-.writePen {
-  color: var(--pen);
-}
-
-.writeRed {
-  color: var(--pen-red);
 }
 
 .noteInput {
@@ -376,9 +360,15 @@
   gap: 40px;
 }
 
+/*
+ * Una columna no se encoge por debajo de sus strips: si no caben las dos bahías, la hoja se
+ * desplaza hacia el lado. Encogida, la strip desbordaba sobre la bahía vecina y la ruta salía
+ * en vertical, una letra por línea.
+ */
 .column {
   display: flex;
   flex-direction: column;
+  flex-shrink: 0;
   gap: 20px;
   min-width: 360px;
 }
@@ -505,6 +495,11 @@
 
 .paper {
   flex: 0 0 auto;
+}
+
+/* La strip, a su ancho: tantas casillas de fix como tenga el sector. */
+.paper > * {
+  width: max-content;
 }
 
 .separator {
@@ -646,14 +641,6 @@
 .foldClosed .foldOk,
 .foldClosed .foldBad {
   color: inherit;
-}
-
-/* Lo que no se puede escribir en la casilla, y por qué. */
-.writeError {
-  margin: 0;
-  color: var(--danger);
-  font-size: 14px;
-  font-weight: 600;
 }
 
 .srOnly {

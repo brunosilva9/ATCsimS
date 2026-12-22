@@ -28,8 +28,15 @@
 
 /* ------------------------------------------------------------------ identificacion */
 
+/*
+ * Cada columna lleva `width` igual a su base. En la disposición no cambia nada (manda
+ * `flex-basis`), pero Firefox calcula el ancho propio de la strip con el contenido de cada columna
+ * y no con su base: sin esto, la strip le pedía al tablero menos ancho del que ocupa y sus
+ * casillas de fix se salían de ella.
+ */
 .ident {
   flex: 0 0 152px;
+  width: 152px;
   display: grid;
   grid-template-rows: repeat(4, 1fr);
   padding: 2px 6px;
@@ -82,6 +89,7 @@
 
 .entry {
   flex: 0 0 92px;
+  width: 92px;
   display: grid;
   grid-template-rows: 20px 1fr;
 }
@@ -110,6 +118,7 @@
  */
 .nextTime {
   flex: 0 0 66px;
+  width: 66px;
   display: grid;
   grid-template-rows: 26px 1fr;
 }
@@ -127,12 +136,14 @@
 
 .levels {
   flex-basis: 62px;
+  width: 62px;
   /* Trae un tooltip con la restriccion que fijo el nivel: se nota que hay algo que leer. */
   cursor: help;
 }
 
 .route {
   flex: 1 1 96px;
+  width: 96px;
   justify-content: flex-start;
   align-items: flex-start;
   padding: 3px 5px;
@@ -152,6 +163,7 @@
 
 .onwardCell {
   flex: 0 0 66px;
+  width: 66px;
   display: grid;
   grid-template-rows: 26px 1fr;
 }
@@ -187,5 +199,6 @@
   }
   .ident {
     flex-basis: 130px;
+    width: 130px;
   }
 }

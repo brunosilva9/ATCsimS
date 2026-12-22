@@ -24,6 +24,12 @@ const AirspaceMap = lazy(() => import('./map/AirspaceMap.js').then((m) => ({ def
 // El modo clase es del instructor y se abre en su propia pestaña: no va en la carga inicial (N-26).
 const ClassBoard = lazy(() => import('./clase/ClassBoard.js').then((m) => ({ default: m.ClassBoard })));
 
+/** `/clase` pasó a llamarse `/training`: se redirige con el ejercicio del enlace (`?e=`) intacto. */
+function ToTraining() {
+  const { search } = useLocation();
+  return <Navigate to={`/training${search}`} replace />;
+}
+
 /**
  * Las dos columnas del menu son los dos roles del documento funcional. `access` dice quien ve el
  * enlace; la ruta lo vuelve a exigir abajo, y firestore.rules es lo que de verdad lo impide.
@@ -62,7 +68,7 @@ export function App() {
     access === 'all' || (access === 'bank' ? canUseBank(role) : role === 'admin');
 
   // La vista de impresion es papel y la clase se proyecta: ninguna lleva cabecera ni pie.
-  const bare = pathname.startsWith('/print') || pathname.startsWith('/clase');
+  const bare = pathname.startsWith('/print') || pathname.startsWith('/training') || pathname.startsWith('/clase');
 
   // Se restringe el acceso a toda la app, impresion incluida: sin sesion no se ve nada mas.
   if (loading) return null;
@@ -95,13 +101,15 @@ export function App() {
         <Routes>
           <Route path="/print" element={<Print />} />
           <Route
-            path="/clase"
+            path="/training"
             element={bank(
               <Suspense fallback={null}>
                 <ClassBoard />
               </Suspense>
             )}
           />
+          {/* La dirección anterior: los enlaces ya compartidos siguen abriendo el mismo ejercicio. */}
+          <Route path="/clase" element={<ToTraining />} />
         </Routes>
       </OperatorsContext.Provider>
     );

@@ -7,10 +7,12 @@
  * escribe en azul es lo que dijo el alumno, y si la casilla es algo que calcula el motor (hora,
  * nivel o velocidad de un punto), lleva al lado si coincide con el cálculo.
  *
- * Con doble clic sobre un fix se abren las tres casillas de la ficha de prueba (H, N y V): el
- * instructor escribe lo que dice el alumno y la strip lo muestra bajo la hora del fix, validado.
- * Con un clic sobre la hora de entrada, que es dato del enunciado, se cambia para la clase. Las
- * respuestas ya revisadas se pliegan y la strip vuelve a verse como la original.
+ * Todo se escribe en la strip misma, con doble clic sobre la casilla (o Enter si ya está elegida):
+ * sobre un fix se abren las tres casillas de la ficha de prueba (H, N y V), y el instructor
+ * escribe lo que dice el alumno, que la strip muestra bajo la hora del fix, validado. Cualquier
+ * otra casilla (indicativo, SSR, ruta…) se abre sola, con el filtro de su dato. Con un clic sobre
+ * la hora de entrada, que es dato del enunciado, se cambia para la clase. Las respuestas ya
+ * revisadas se pliegan y la strip vuelve a verse como la original.
  *
  * Con el cálculo oculto, las casillas calculadas salen en blanco, como la ficha de la prueba: el
  * curso calcula y el instructor escribe lo que le dicen.
@@ -38,6 +40,7 @@ import {
   sectorRange,
   stripLegs,
   validate,
+  type Ink,
   type Mark,
   type Reference,
   type Validation,
@@ -163,6 +166,117 @@ function Written({
   );
 }
 
+const PLACEHOLDER: Readonly<Partial<Record<StripField, string>>> = {
+  time: 'hhmm',
+  level: 'FL o ft',
+  gs: 'kt',
+  tas: 'kt',
+  ssr: 'código',
+};
+
+/** Tinta del editor: azul lo del alumno, roja lo del instructor. */
+const INK_CLASS: Readonly<Record<Ink, string | undefined>> = {
+  pen: styles.inkPenInput,
+  red: styles.inkRedInput,
+};
+
+/**
+ * Una casilla cualquiera de la strip, abierta para escribir en ella misma: el indicativo, el SSR,
+ * la ruta o un dato del enunciado. Solo acepta lo que la casilla pide (`FIELD_INPUT`) y no guarda lo
+ * que no puede ser (`checkAnswer`): queda abierta con el motivo. Enter o salir guardan; Escape
+ * cierra sin guardar.
+ */
+function CellEditor({
+  callsign,
+  cell,
+  ink,
+  initial,
+  onSave,
+  onCancel,
+}: {
+  readonly callsign: string;
+  readonly cell: StripCell;
+  readonly ink: Ink;
+  readonly initial: string;
+  readonly onSave: (value: string) => void;
+  readonly onCancel: () => void;
+}) {
+  const [value, setValue] = useState(initial);
+  const [problem, setProblem] = useState<string | null>(null);
+  const input = useRef<HTMLInputElement>(null);
+  const closed = useRef(false);
+  const spec = FIELD_INPUT[cell.field];
+  const finish = (save: boolean, refocus: boolean) => {
+    if (closed.current) return;
+    const text = value.trim();
+    // Abrir y cerrar sin cambiar nada no escribe: no tacha lo que ya estaba.
+    const changed = save && text !== '' && text !== initial;
+    if (changed) {
+      const message = checkAnswer(cell.field, text);
+      if (message !== null) {
+        setProblem(message);
+        if (refocus) input.current?.focus();
+        return;
+      }
+    }
+    closed.current = true;
+    if (changed) onSave(text);
+    else onCancel();
+  };
+  const who = ink === 'pen' ? 'lo que dice el alumno' : 'corrección del instructor';
+  return (
+    <form
+      className={cx(styles.editor, styles.cellEditor, cell.field === 'route' && styles.cellEditorWide)}
+      aria-label={`${cellLabel(cell)} de ${callsign}: ${who}`}
+      onSubmit={(event) => {
+        event.preventDefault();
+        finish(true, true);
+      }}
+      onKeyDown={(event) => {
+        if (event.key !== 'Escape') return;
+        event.preventDefault();
+        event.stopPropagation();
+        finish(false, false);
+      }}
+      onBlur={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget as Node | null)) finish(true, false);
+      }}
+      onClick={(event) => event.stopPropagation()}
+      onDoubleClick={(event) => event.stopPropagation()}
+    >
+      <input
+        ref={input}
+        className={cx(styles.editInput, styles.cellInput, INK_CLASS[ink], problem !== null && styles.editInvalid)}
+        value={value}
+        // Aparece por pedido explícito (doble clic o Enter sobre la casilla): se escribe de inmediato.
+        // eslint-disable-next-line jsx-a11y/no-autofocus
+        autoFocus
+        onFocus={(event) => event.currentTarget.select()}
+        inputMode={spec.numeric ? 'numeric' : 'text'}
+        maxLength={spec.maxLength}
+        size={Math.min(spec.maxLength, 12)}
+        autoComplete="off"
+        spellCheck={false}
+        placeholder={PLACEHOLDER[cell.field] ?? ''}
+        aria-label={`${cellLabel(cell)} de ${callsign}`}
+        aria-invalid={problem !== null}
+        onChange={(event) => {
+          setValue(sanitizeInput(spec, event.target.value));
+          setProblem(null);
+        }}
+      />
+      {problem !== null ? (
+        <p className={styles.editorProblem} role="alert">
+          {problem}
+        </p>
+      ) : null}
+      <button type="submit" className={styles.srOnly} tabIndex={-1}>
+        Escribir
+      </button>
+    </form>
+  );
+}
+
 /** Lo que se escribe en las tres casillas de un fix, como texto: se valida al dibujarlo. */
 export interface FixValues {
   readonly time: string;
@@ -194,12 +308,14 @@ type Problem = { readonly key: keyof FixValues; readonly message: string };
 function FixEditor({
   callsign,
   fix,
+  ink,
   initial,
   onSave,
   onCancel,
 }: {
   readonly callsign: string;
   readonly fix: string;
+  readonly ink: Ink;
   readonly initial: FixValues;
   readonly onSave: (values: FixValues, advance: boolean) => void;
   readonly onCancel: () => void;
@@ -232,7 +348,7 @@ function FixEditor({
   return (
     <form
       className={styles.editor}
-      aria-label={`Respuesta del alumno en ${fix}`}
+      aria-label={ink === 'pen' ? `Respuesta del alumno en ${fix}` : `Corrección del instructor en ${fix}`}
       onSubmit={(event) => {
         event.preventDefault();
         finish(true, true, true);
@@ -257,7 +373,7 @@ function FixEditor({
             ref={(el) => {
               inputs.current[row.key] = el;
             }}
-            className={cx(styles.editInput, problem?.key === row.key && styles.editInvalid)}
+            className={cx(styles.editInput, INK_CLASS[ink], problem?.key === row.key && styles.editInvalid)}
             value={values[row.key]}
             // El editor aparece por pedido explícito (doble clic o Enter en el fix anterior).
             // eslint-disable-next-line jsx-a11y/no-autofocus
@@ -375,7 +491,8 @@ function EntryEditor({
   );
 }
 
-export type EditMode = 'answers' | 'entry';
+/** Qué se abre: H, N y V de un fix, la hora de entrada o una casilla sola. */
+export type EditMode = 'answers' | 'entry' | 'cell';
 
 export interface ClassStripProps {
   readonly flight: Flight;
@@ -392,12 +509,18 @@ export interface ClassStripProps {
    * lo dice. Si el fix no está en esta strip, no se marca nada.
    */
   readonly clock: { readonly fix: string; readonly note: string } | null;
-  /** El fix abierto para escribir, si es de esta strip: sus H, N y V, o la hora de entrada. */
-  readonly editing: { readonly fix: string; readonly mode: EditMode } | null;
-  readonly onStartEdit: (fix: string, mode: EditMode) => void;
+  /**
+   * Lo abierto para escribir, si es de esta strip: las H, N y V de un fix o la hora de entrada (la
+   * casilla es la hora de ese fix), o una casilla sola.
+   */
+  readonly editing: { readonly cell: StripCell; readonly mode: EditMode } | null;
+  readonly onStartEdit: (cell: StripCell, mode: EditMode) => void;
   readonly onSaveFix: (fix: string, values: FixValues, advance: boolean) => void;
   readonly onSaveEntry: (minutes: number) => void;
+  readonly onSaveCell: (cell: StripCell, value: string) => void;
   readonly onCancelEdit: () => void;
+  /** La tinta con que se escribe: azul, el alumno; roja, el instructor. */
+  readonly ink: Ink;
   /** Las respuestas del alumno ya revisadas: no se dibujan y la strip se ve como la original. */
   readonly answersFolded: boolean;
   /** La hora de entrada del ejercicio, si el instructor la cambió para la clase. */
@@ -417,7 +540,9 @@ export function ClassStrip({
   onStartEdit,
   onSaveFix,
   onSaveEntry,
+  onSaveCell,
   onCancelEdit,
+  ink,
   answersFolded,
   entryOriginal,
 }: ClassStripProps) {
@@ -437,6 +562,13 @@ export function ClassStrip({
     const isEntryTime = cell.field === 'time' && entryLeg !== undefined && fix === entryLeg.fix;
     const entryChanged = isEntryTime && entryOriginal !== null;
     const atClock = cell.field === 'fix' && fix !== undefined && fix === clock?.fix;
+    // Qué abre el doble clic: las H, N y V en un fix que el alumno calcula; si no, la casilla sola.
+    // La hora de entrada se abre con un clic.
+    const startEdit = () => {
+      if (isEntryTime) onStartEdit({ field: 'time', fix }, 'entry');
+      else if (canEdit) onStartEdit({ field: 'time', fix }, 'answers');
+      else onStartEdit(cell, 'cell');
+    };
     // Plegadas, las respuestas del alumno no se dibujan; lo del instructor, en rojo, sí.
     const written = answersFolded ? view.written.filter((w) => w.ink !== 'pen') : view.written;
     return (
@@ -461,15 +593,23 @@ export function ClassStrip({
                 : 'Un clic: cambiar la hora de entrada para la clase. El ejercicio del banco no cambia.'
               : canEdit
                 ? 'Doble clic: hora, nivel y velocidad del alumno en este fix.'
-                : undefined
+                : 'Doble clic: escribir en esta casilla.'
         }
         onClick={(event) => {
           // La strip vive dentro de la fila: sin esto, el clic también elegiría la fila entera.
           event.stopPropagation();
           onSelectCell(cell);
-          if (isEntryTime) onStartEdit(fix, 'entry');
+          if (isEntryTime) startEdit();
         }}
-        onDoubleClick={canEdit ? () => onStartEdit(fix, 'answers') : undefined}
+        onDoubleClick={isEntryTime ? undefined : startEdit}
+        onKeyDown={(event) => {
+          // Con el teclado: Enter sobre la casilla ya elegida (el primero la elige) o F2 la abren.
+          if (event.key === 'F2' || (event.key === 'Enter' && selected)) {
+            event.preventDefault();
+            onSelectCell(cell);
+            startEdit();
+          }
+        }}
       >
         <span className={styles.srOnly}>
           {flight.callsign}, {cellLabel(cell)}
@@ -510,15 +650,32 @@ export function ClassStrip({
       .filter((line) => cellView(marks, stripId, line.cell).marked)
       .map((line) => (
         <span key={line.tag} className={styles.lineSlot}>
-          {cellButton(line.cell, <span className={styles.lineValue}>{line.computed}</span>, line.tag)}
+          {cellOrEditor(line.cell, <span className={styles.lineValue}>{line.computed}</span>, line.tag)}
         </span>
       ));
   };
 
+  /** La casilla, o su editor si es la que está abierta para escribir. */
+  const cellOrEditor = (cell: StripCell, content: ReactNode, tag?: string) => {
+    if (editing?.mode !== 'cell' || !sameCell(editing.cell, cell)) return cellButton(cell, content, tag);
+    return (
+      <CellEditor
+        key={`${cell.field}|${cell.fix ?? ''}`}
+        callsign={flight.callsign}
+        cell={cell}
+        ink={ink}
+        initial={currentAnswer(marks, stripId, cell, ink)}
+        onSave={(value) => onSaveCell(cell, value)}
+        onCancel={onCancelEdit}
+      />
+    );
+  };
+
   const renderCell = (cell: StripCell, content: ReactNode) => {
-    if (cell.field !== 'time' || cell.fix === undefined) return cellButton(cell, content);
+    if (cell.field !== 'time' || cell.fix === undefined) return cellOrEditor(cell, content);
     const fix = cell.fix;
-    if (editing?.fix === fix && editing.mode === 'entry' && entryLeg !== undefined) {
+    const editingFix = editing !== null && editing.mode !== 'cell' && editing.cell.fix === fix ? editing.mode : null;
+    if (editingFix === 'entry' && entryLeg !== undefined) {
       return (
         <EntryEditor
           key={`entrada-${fix}`}
@@ -530,16 +687,17 @@ export function ClassStrip({
         />
       );
     }
-    if (editing?.fix === fix && editing.mode === 'answers') {
+    if (editingFix === 'answers') {
       return (
         <FixEditor
           key={fix}
           callsign={flight.callsign}
           fix={fix}
+          ink={ink}
           initial={{
-            time: currentAnswer(marks, stripId, { field: 'time', fix }),
-            level: currentAnswer(marks, stripId, { field: 'level', fix }),
-            gs: currentAnswer(marks, stripId, { field: 'gs', fix }),
+            time: currentAnswer(marks, stripId, { field: 'time', fix }, ink),
+            level: currentAnswer(marks, stripId, { field: 'level', fix }, ink),
+            gs: currentAnswer(marks, stripId, { field: 'gs', fix }, ink),
           }}
           onSave={(values, advance) => onSaveFix(fix, values, advance)}
           onCancel={onCancelEdit}
@@ -548,7 +706,7 @@ export function ClassStrip({
     }
     return (
       <span className={styles.fixStack}>
-        {cellButton(cell, content)}
+        {cellOrEditor(cell, content)}
         {fixLines(fix)}
       </span>
     );

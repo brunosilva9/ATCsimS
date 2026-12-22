@@ -59,7 +59,7 @@ Firestore, en [`firestore.rules`](firestore.rules).
 | `/navdata` | Ambos | Qué se importó de las planillas. Fuera del menú; se retira en N-01 |
 | `/map` | Todos | Aeródromos, aerovías y fixes sobre el mapa, con lo que le falta a cada uno (N-05) |
 | `/print` | Ambos | Las strips en A4 apaisado para escribir encima, o en Excel |
-| `/clase` | Instructor | Training: la clase con las strips proyectadas: ordenarlas, tacharlas y validar lo que dice el alumno (N-26) |
+| `/training` | Instructor | Training: la clase con las strips proyectadas: ordenarlas, tacharlas y validar lo que dice el alumno (N-26). `/clase`, la dirección anterior, redirige aquí |
 | `/admin` | Admin | Editar toda la base de navegación, directo en Firestore, y exportarla a Excel |
 | `/backlog` | Admin | El backlog del proyecto y los comentarios del ATC en cada ítem |
 
@@ -127,20 +127,23 @@ alumno, y solo la ve el instructor.
 (etapa 1 de [`docs/PLAN_MODO_CLASE.md`](docs/PLAN_MODO_CLASE.md)). Reemplaza a la planilla en que
 el instructor trabaja la corrida frente al curso:
 
-- a la izquierda, la strip entera del sector en que viene cada vuelo; a la derecha, un **reloj**
-  fijo y, debajo, la del sector siguiente. Las strips se ordenan arrastrándolas por su asa o con
-  Alt + flechas, con separadores y color de fondo;
+- a la izquierda, la strip del sector en que viene cada vuelo, hasta el **fix puente** (el
+  penúltimo del plan, como UGOLA en `2RUN`); a la derecha, un **reloj** fijo y, debajo, la del
+  sector siguiente: el fix anterior al puente, el puente y el siguiente. Las strips se ordenan
+  arrastrándolas por su asa o con Alt + flechas, con separadores y color de fondo;
 - el reloj se pone con flechas a la hora de la que se habla, y una tabla plegable dice dónde
   debería estar cada vuelo a esa hora, con su nivel y su GS. En la strip, ese punto se marca en
   verde. El reloj se mueve por el tablero como una strip;
 - **un clic** en la hora de entrada de una strip la cambia para la clase: el vuelo entero se
   corre y el ejercicio del banco no cambia;
-- cualquier casilla se tacha, se escribe o se marca, y acepta solo su dato (cifras en una hora o
-  una velocidad). Lo que no puede ser, como las 3520 o 999 kt, no se escribe. Lo escrito en **azul** es lo que dice el alumno: si es una hora, un nivel o una
+- todo se escribe en la strip misma: **doble clic** en una casilla (o Enter si ya está elegida)
+  la abre ahí, y acepta solo su dato (cifras en una hora o una velocidad). Lo que no puede ser,
+  como las 3520 o 999 kt, no se escribe. Sobre un fix se abren sus casillas H, N y V, como en la
+  ficha de prueba, y Enter pasa al fix siguiente. Un clic elige la casilla para tacharla o
+  marcarla. Lo escrito en **azul** es lo que dice el alumno: si es una hora, un nivel o una
   velocidad que calcula el motor, la casilla muestra si coincide, con la tolerancia de la prueba.
-  Lo escrito en **rojo** es del instructor y no se valida;
-- **doble clic** sobre un fix abre sus casillas H, N y V, como en la ficha de prueba; Enter pasa
-  al fix siguiente. Las respuestas de una strip se pliegan cuando ya se revisaron;
+  Lo escrito en **rojo** es del instructor y no se valida. Las respuestas de una strip se pliegan
+  cuando ya se revisaron;
 - el cálculo del sistema se oculta mientras el curso calcula y se muestra para corregir;
 - notas en el margen, cabecera de la corrida, deshacer, tamaño de letra y pantalla completa.
 
@@ -150,7 +153,7 @@ cambia el ejercicio del banco ni el cálculo del motor.
 ### Imprimir
 
 `/print` también respeta el modo: en **práctica** imprime la strip ya resuelta, en dos tandas
-(APP y ACC), como siempre; en **prueba** imprime la ficha **en blanco** —sin ninguna hora
+(APP y ACC), partidas en el fix puente como en Training; en **prueba** imprime la ficha **en blanco** —sin ninguna hora
 puesta— para que el alumno la trabaje a mano en papel, exactamente como en pantalla.
 
 Ahí mismo hay una casilla, apagada por defecto, **«Incluir la clave»**: si se marca, el mismo

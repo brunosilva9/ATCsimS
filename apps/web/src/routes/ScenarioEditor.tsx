@@ -502,7 +502,7 @@ export function ScenarioEditor() {
           {/* El modo clase (N-26): el tablero para proyectar, también en una pestaña nueva. */}
           <a
             className={styles.secondary}
-            href={`#/clase?e=${encodePayload(payload)}`}
+            href={`#/training?e=${encodePayload(payload)}`}
             target="_blank"
             rel="noreferrer"
           >

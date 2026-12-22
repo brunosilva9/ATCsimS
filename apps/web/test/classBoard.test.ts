@@ -16,6 +16,7 @@ import {
   FIELD_INPUT,
   HISTORY_LIMIT,
   answerSummary,
+  bridgeFix,
   checkAnswer,
   checkClock,
   checkQnh,
@@ -80,12 +81,27 @@ describe('tablero inicial', () => {
     expect(header.frequencies).toBe('');
   });
 
-  it('la strip del sector siguiente parte del fix de transferencia', () => {
-    expect(flight.transferFix).not.toBeNull();
-    const next = stripLegs(flight, 1);
-    expect(next[0]!.fix).toBe(flight.transferFix);
+  it('el puente es el penúltimo fix: la strip siguiente lleva el anterior, el puente y el siguiente', () => {
+    const legs = flight.legs;
+    expect(legs.length).toBeGreaterThanOrEqual(3);
+    // Los ejercicios traen como transferencia el último fix, el valor por defecto.
+    expect(flight.transferFix).toBe(legs[legs.length - 1]!.fix);
+    const bridge = legs[legs.length - 2]!.fix;
+    expect(bridgeFix(flight)).toBe(bridge);
     const current = stripLegs(flight, 0);
-    expect(current[current.length - 1]!.fix).toBe(flight.transferFix);
+    expect(current[current.length - 1]!.fix).toBe(bridge);
+    expect(stripLegs(flight, 1).map((l) => l.fix)).toEqual(legs.slice(-3).map((l) => l.fix));
+  });
+
+  it('un fix de transferencia anterior al último se respeta, y sin él las dos llevan el plan', () => {
+    const legs = flight.legs;
+    const early = { ...flight, transferFix: legs[1]!.fix };
+    expect(bridgeFix(early)).toBe(legs[1]!.fix);
+    expect(stripLegs(early, 0).map((l) => l.fix)).toEqual(legs.slice(0, 2).map((l) => l.fix));
+    expect(stripLegs(early, 1)[0]!.fix).toBe(legs[0]!.fix);
+    const none = { ...flight, transferFix: null };
+    expect(stripLegs(none, 0)).toEqual(legs);
+    expect(stripLegs(none, 1)).toEqual(legs);
   });
 });
 
@@ -378,7 +394,9 @@ describe('ClassStrip', () => {
         onStartEdit: () => undefined,
         onSaveFix: () => undefined,
         onSaveEntry: () => undefined,
+        onSaveCell: () => undefined,
         onCancelEdit: () => undefined,
+        ink: 'pen',
         answersFolded: false,
         entryOriginal: null,
         ...extra,
@@ -452,12 +470,44 @@ describe('ClassStrip', () => {
     const html = render(
       [mark({ stripId: strip, cell: { field: 'gs', fix: leg.fix }, op: 'write', value: '280' })],
       false,
-      { editing: { fix: leg.fix, mode: 'answers' } }
+      { editing: { cell, mode: 'answers' } }
     );
     expect(html).toContain(`Respuesta del alumno en ${leg.fix}`);
     expect(html).toContain(`Hora de ${flight.callsign} en ${leg.fix}`);
     expect(html).toContain(`Nivel de ${flight.callsign} en ${leg.fix}`);
     expect(html).toContain('value="280"');
+  });
+
+  it('en tinta roja, H, N y V son la corrección del instructor, con lo último que escribió', () => {
+    const html = render(
+      [
+        mark({ stripId: strip, cell: { field: 'gs', fix: leg.fix }, op: 'write', value: '280' }),
+        mark({ stripId: strip, cell: { field: 'gs', fix: leg.fix }, op: 'write', value: '250', ink: 'red' }),
+      ],
+      true,
+      { editing: { cell, mode: 'answers' }, ink: 'red' }
+    );
+    expect(html).toContain(`Corrección del instructor en ${leg.fix}`);
+    expect(html).toContain('value="250"');
+    expect(html).not.toContain('value="280"');
+  });
+
+  it('cualquier otra casilla se abre sola en la strip, con el filtro de su dato', () => {
+    const html = render([], true, { editing: { cell: { field: 'ssr' }, mode: 'cell' } });
+    expect(html).toContain(`aria-label="código SSR de ${flight.callsign}"`);
+    expect(html).toContain('maxLength="4"');
+    expect(html).toContain('inputMode="numeric"');
+    // Las demás casillas siguen siendo botones: solo se abre la pedida.
+    expect(html).not.toContain(`aria-label="indicativo de ${flight.callsign}"`);
+  });
+
+  it('la casilla abierta arranca con lo último escrito en esa tinta', () => {
+    const route = { field: 'route' as const };
+    const html = render([mark({ stripId: strip, cell: route, op: 'write', value: 'DCT TEGEB' })], true, {
+      editing: { cell: route, mode: 'cell' },
+    });
+    expect(html).toContain('value="DCT TEGEB"');
+    expect(html).toContain(`ruta de ${flight.callsign}: lo que dice el alumno`);
   });
 
   it('marca el fix del reloj con su frase', () => {
@@ -484,9 +534,8 @@ describe('casillas H, N y V', () => {
 
   it('se editan los fixes que el alumno calcula, no el de entrada', () => {
     expect(editableFixes(flight, 0)).toEqual(legs.slice(1).map((l) => l.fix));
-    if (flight.transferFix !== null) {
-      expect(editableFixes(flight, 1)[0]).toBe(flight.transferFix);
-    }
+    // En la strip siguiente, todo se calcula: también el fix anterior al puente.
+    expect(editableFixes(flight, 1)).toEqual(stripLegs(flight, 1).map((l) => l.fix));
   });
 
   it('velocidades: 250, N0250 y 250 kt son lo mismo; tolerancia de 10 kt', () => {
@@ -727,7 +776,9 @@ describe('ClassStrip, hora de entrada y pliegue', () => {
         onStartEdit: () => undefined,
         onSaveFix: () => undefined,
         onSaveEntry: () => undefined,
+        onSaveCell: () => undefined,
         onCancelEdit: () => undefined,
+        ink: 'pen',
         answersFolded: false,
         entryOriginal: null,
         ...props,
@@ -735,7 +786,7 @@ describe('ClassStrip, hora de entrada y pliegue', () => {
     ).replaceAll('<!-- -->', '');
 
   it('un clic en la hora de entrada abre su casilla con la hora actual', () => {
-    const html = render({ editing: { fix: entry.fix, mode: 'entry' } });
+    const html = render({ editing: { cell: { field: 'time', fix: entry.fix }, mode: 'entry' } });
     expect(html).toContain(`Hora de entrada de ${flight.callsign} en ${entry.fix}, para la clase`);
     expect(html).toContain(`value="${formatHhmm(entry.eto)}"`);
   });

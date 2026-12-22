@@ -40,6 +40,38 @@ export function levelLabel(valueFt: number): string {
 }
 
 /**
+ * El fix puente: donde el vuelo pasa del sector en que viene al siguiente. Es el penúltimo fix
+ * del plan, como UGOLA en la corrida `2RUN` (VULBI → UGOLA en un sector, UGOLA → TEGEB en el
+ * otro), según lo que pidió el ATC el 21 de diciembre de 2026 (N-26).
+ *
+ * Los ejercicios traen como fix de transferencia el último del plan, que es el valor por defecto
+ * del generador y del editor: así, la strip del sector siguiente quedaba con un solo punto. Ese
+ * valor se lee como «sin elegir» y el puente pasa al penúltimo. Un fix de transferencia anterior,
+ * elegido con una instrucción, se respeta. Sin fix de transferencia no hay puente.
+ */
+export function bridgeFix(flight: Flight): string | null {
+  const legs = flight.legs;
+  if (flight.transferFix === null) return null;
+  const last = legs.length - 1;
+  if (last >= 1 && legs[last]?.fix === flight.transferFix) return legs[last - 1]?.fix ?? null;
+  return flight.transferFix;
+}
+
+/**
+ * Qué tramo del plan va en la strip de cada sector. La del sector en que viene llega hasta el
+ * puente. La del siguiente muestra el fix anterior al puente, para que se vea de dónde viene, el
+ * puente y lo que sigue. Sin puente, las dos llevan el plan entero.
+ */
+export function sectorRange(flight: Flight, sector: number): { fromFix?: string; toFix?: string } {
+  const bridge = bridgeFix(flight);
+  if (bridge === null) return {};
+  if (sector === 0) return { toFix: bridge };
+  const index = flight.legs.findIndex((leg) => leg.fix === bridge);
+  const from = flight.legs[Math.max(0, index - 1)]?.fix;
+  return from === undefined ? {} : { fromFix: from };
+}
+
+/**
  * Los tramos de un sector: del fix de entrada al de transferencia, ambos incluidos. Por defecto,
  * el plan entero. Si un fix pedido no está en el plan, se muestra el plan entero antes que una
  * strip vacía.

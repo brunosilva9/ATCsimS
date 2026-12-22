@@ -280,7 +280,7 @@ export function Scenarios() {
                 <div className={styles.itemActions}>
                   <a
                     className={styles.link}
-                    href={`#/clase?e=${encodePayload(printPayload)}`}
+                    href={`#/training?e=${encodePayload(printPayload)}`}
                     target="_blank"
                     rel="noreferrer"
                   >

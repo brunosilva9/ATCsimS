@@ -823,7 +823,7 @@ siguiente.
    - imprimir y exportar a Excel.
 4. Pruebas del modelo de marcas, del orden del tablero y de una marca sobre un fix recalculado.
 
-**Avance de la etapa 1.** El 21 de diciembre de 2026 quedó hecho el tablero en `/clase`, abierto
+**Avance de la etapa 1.** El 21 de diciembre de 2026 quedó hecho el tablero en `/training`, abierto
 con «Training» desde el editor y el banco. Solo lo ve un instructor o un admin. Tiene:
 
 - las dos bahías, con arrastre nativo, Alt + flechas, separadores y fondos;
@@ -858,6 +858,19 @@ En la segunda revisión del usuario, también el 21 de diciembre:
   velocidades fuera de 40 a 700 kt. Lo que solo se aleja del cálculo se escribe y sale con ✗;
 - las respuestas de cada strip se pliegan con un botón que dice cuántas coinciden.
 
+El 22 de diciembre, con lo que comentó el ATC:
+
+- la strip del sector siguiente mostraba un solo punto, porque los ejercicios traen como
+  transferencia el último fix. Ahora el **puente** es el penúltimo: la strip del sector en que
+  viene llega hasta él y la del siguiente muestra el fix anterior, el puente y el siguiente
+  (EL220, PUMAR y TEGEB en el ejercicio de ejemplo). Igual en la impresión y en el Excel;
+- se escribe en la strip misma: el campo de escritura de la barra se quitó, y el doble clic abre
+  cualquier casilla en su lugar, con el filtro y el control de valores de siempre. En rojo, también
+  las H, N y V de un fix, como corrección del instructor;
+- la ruta pasó a `/training`; `/clase` redirige para no romper los enlaces ya compartidos;
+- en Firefox la strip se salía de su bahía y la ruta quedaba en vertical: el ancho de cada columna
+  de la strip se calculaba con su texto y no con su base.
+
 El modelo está en `apps/web/src/clase/board.ts`, con sus pruebas en `classBoard.test.ts`; la
 posición a una hora, en `packages/core/src/position.ts`. Falta
 revisarlo con el ATC en un proyector antes de pasar a la etapa 2.
@@ -881,8 +894,9 @@ revisarlo con el ATC en un proyector antes de pasar a la etapa 2.
   escribe y el sistema lo valida.
 - Las corridas se preparan antes o se arman en clase: las dos.
 - Se proyecta con mouse: arrastre nativo del navegador, sin `@dnd-kit` ni trazo libre.
-- En pantalla se llama «Training» (usuario, 21 de diciembre de 2026). La ruta sigue siendo
-  `/clase`, y el código y los documentos lo llaman modo clase.
+- En pantalla se llama «Training» (usuario, 21 de diciembre de 2026), y desde el 22 la ruta es
+  `/training`; el código y los documentos lo llaman modo clase.
+- El fix puente es el penúltimo del plan (usuario con el ATC, 22 de diciembre de 2026).
 
 **Decisiones pendientes.**
 

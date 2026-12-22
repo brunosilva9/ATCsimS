@@ -32,6 +32,7 @@ import type { Flight, Scenario } from '@brunosilva9/atcsims-core';
 import { ExamStrip } from '../components/ExamStrip.js';
 import { OperatorsContext } from '../components/OperatorsContext.js';
 import { FlightProgressStrip } from '../components/FlightProgressStrip.js';
+import { sectorRange } from '../components/stripData.js';
 import { TimeFixDiagram } from '../components/TimeFixDiagram.js';
 import { decodePayload } from '@brunosilva9/atcsims-core';
 import type { ExerciseMode } from '@brunosilva9/atcsims-core';
@@ -187,13 +188,15 @@ export function Print() {
         </>
       ) : (
         <>
+          {/* Primera tanda: el sector en que viene cada vuelo, hasta el fix puente. */}
           <div className={styles.strips}>
             {scenario.flights.map((flight) => (
-              <FlightProgressStrip key={flight.id} flight={flight} variant="APP" />
+              <FlightProgressStrip key={flight.id} flight={flight} variant="APP" {...sectorRange(flight, 0)} />
             ))}
           </div>
 
-          {/* Segunda tanda: la copia del sector siguiente, como en la hoja de referencia. */}
+          {/* Segunda tanda: la copia del sector siguiente, como en la hoja de referencia: el fix
+              anterior al puente, el puente y lo que sigue. */}
           <h2 className={styles.subtitle}>Sector siguiente</h2>
           <div className={styles.strips}>
             {scenario.flights.map((flight) => (
@@ -201,7 +204,7 @@ export function Print() {
                 key={flight.id}
                 flight={flight}
                 variant="ACC"
-                {...(flight.transferFix !== null ? { fromFix: flight.transferFix } : {})}
+                {...sectorRange(flight, 1)}
               />
             ))}
           </div>

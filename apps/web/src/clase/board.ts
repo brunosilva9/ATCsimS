@@ -16,7 +16,7 @@ import { DEFAULT_TOLERANCE, formatHhmm, isGiven, normalize, withEntryTime } from
 import type { UtcMinutes } from '@brunosilva9/atcsims-core';
 import type { Flight, FlightLeg, Scenario } from '@brunosilva9/atcsims-core';
 
-import { levelLabel, sectorLegs, type StripCell } from '../components/stripData.js';
+import { bridgeFix, levelLabel, sectorLegs, sectorRange, type StripCell } from '../components/stripData.js';
 
 // ------------------------------------------------------------------------------- tipos
 
@@ -135,15 +135,8 @@ export function stripId(flightId: string, sector: number): string {
   return `${flightId}@${sector}`;
 }
 
-/**
- * Qué tramo del plan va en la strip de cada sector. El sector en que viene llega hasta el fix de
- * transferencia y el siguiente parte de él, como las dos strips de LAN715 en `2RUN` (VULBI → UGOLA
- * y UGOLA → TEGEB). Sin fix de transferencia, la strip lleva el plan entero.
- */
-export function sectorRange(flight: Flight, sector: number): { fromFix?: string; toFix?: string } {
-  if (flight.transferFix === null) return {};
-  return sector === 0 ? { toFix: flight.transferFix } : { fromFix: flight.transferFix };
-}
+/** El puente y el tramo de cada sector se deciden en `stripData.ts`, igual que en la impresión y el Excel. */
+export { bridgeFix, sectorRange };
 
 export function stripLegs(flight: Flight, sector: number): readonly FlightLeg[] {
   const range = sectorRange(flight, sector);
@@ -483,12 +476,12 @@ export function cellView(marks: readonly Mark[], stripIdValue: string, cell: Str
 }
 
 /**
- * Lo último que dijo el alumno en una casilla y sigue vigente (azul, sin tachar). Es lo que
- * muestran las casillas H, N y V al abrirse, y contra lo que se compara al guardar: lo que no
- * cambió no se vuelve a escribir.
+ * Lo último que dijo el alumno en una casilla y sigue vigente (azul, sin tachar), o lo último del
+ * instructor si se pide la tinta roja. Es lo que muestra la casilla al abrirse para escribir, y
+ * contra lo que se compara al guardar: lo que no cambió no se vuelve a escribir.
  */
-export function currentAnswer(marks: readonly Mark[], stripIdValue: string, cell: StripCell): string {
-  const answers = cellView(marks, stripIdValue, cell).written.filter((w) => w.ink === 'pen' && !w.struck);
+export function currentAnswer(marks: readonly Mark[], stripIdValue: string, cell: StripCell, ink: Ink = 'pen'): string {
+  const answers = cellView(marks, stripIdValue, cell).written.filter((w) => w.ink === ink && !w.struck);
   return answers[answers.length - 1]?.value ?? '';
 }
 

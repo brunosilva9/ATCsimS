@@ -26,10 +26,8 @@ import {
   Fragment,
   useEffect,
   useMemo,
-  useRef,
   useState,
   type DragEvent,
-  type FormEvent,
 } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 
@@ -40,13 +38,11 @@ import type { StripCell } from '../components/stripData.js';
 import { buildSampleScenario } from '../scenarios/sample.js';
 import { useBuildContext } from '../state/buildContext.js';
 import {
-  FIELD_INPUT,
   FILL_COLORS,
   FILL_LABEL,
   NOTE_PHRASES,
   answerSummary,
   cellView,
-  checkAnswer,
   clockMinutes,
   commit,
   currentAnswer,
@@ -61,7 +57,6 @@ import {
   reconcile,
   redo,
   referenceFor,
-  sanitizeInput,
   storageKey,
   stripLegs,
   undo,
@@ -170,22 +165,6 @@ function groupBy<T>(items: readonly T[], key: (item: T) => string): Map<string, 
   return groups;
 }
 
-function placeholderFor(cell: StripCell): string {
-  switch (cell.field) {
-    case 'time':
-      return 'hhmm o minutos';
-    case 'level':
-      return 'FL (240) o pies';
-    case 'gs':
-    case 'tas':
-      return 'kt';
-    case 'ssr':
-      return 'código';
-    default:
-      return 'texto';
-  }
-}
-
 /** Las casillas que el alumno calcula en otros puntos: si esta no se valida, conviene decirlo. */
 const CALCULATED_FIELDS: ReadonlySet<StripCell['field']> = new Set(['time', 'level', 'gs', 'tas']);
 
@@ -233,7 +212,7 @@ interface DropTarget {
 type Selection = { readonly itemId: string; readonly cell: StripCell | null } | null;
 
 /** El fix con las casillas H, N y V abiertas. */
-type Editing = { readonly itemId: string; readonly fix: string; readonly mode: EditMode } | null;
+type Editing = { readonly itemId: string; readonly cell: StripCell; readonly mode: EditMode } | null;
 
 function ClassBoardView({
   scenario,
@@ -254,15 +233,8 @@ function ClassBoardView({
   const [saveError, setSaveError] = useState<string | null>(null);
   const [fullscreenError, setFullscreenError] = useState(false);
   const [fullscreen, setFullscreen] = useState(false);
-  const [writeDraft, setWriteDraft] = useState('');
   const [noteDraft, setNoteDraft] = useState('');
-  const [writeError, setWriteError] = useState<string | null>(null);
   const [editing, setEditing] = useState<Editing>(null);
-  const writeRef = useRef<HTMLInputElement>(null);
-  // El efecto que lleva el foco a la barra lo lee sin depender de él: con las casillas H, N y V
-  // abiertas, el foco es de ellas.
-  const editingRef = useRef<Editing>(null);
-  editingRef.current = editing;
 
   const act = (action: BoardAction, coalesceKey: string | null = null) =>
     setHistory((h) => commit(h, action, coalesceKey));
@@ -332,15 +304,6 @@ function ClassBoardView({
     document.addEventListener('fullscreenchange', onChange);
     return () => document.removeEventListener('fullscreenchange', onChange);
   }, []);
-
-  // Al elegir una casilla se puede escribir de inmediato lo que dice el alumno.
-  const selectedCellKey =
-    selection?.cell == null ? null : `${selection.itemId}|${selection.cell.field}|${selection.cell.fix ?? ''}`;
-  useEffect(() => {
-    setWriteDraft('');
-    setWriteError(null);
-    if (selectedCellKey !== null && editingRef.current === null) writeRef.current?.focus();
-  }, [selectedCellKey]);
 
   // Tras mover con el teclado, el foco vuelve al asa de la strip, aunque haya cambiado de bahía.
   useEffect(() => {
@@ -515,40 +478,33 @@ function ClassBoardView({
     });
   };
 
-  const writeCell = (event: FormEvent) => {
-    event.preventDefault();
-    const value = writeDraft.trim();
-    if (selectedStrip === null || selectedCell === null || value === '') return;
-    // Lo que no puede ser (las 3520, 999 kt) no se escribe: casi siempre es un error de tipeo.
-    const problem = checkAnswer(selectedCell.field, value);
-    if (problem !== null) {
-      setWriteError(problem);
-      writeRef.current?.focus();
-      return;
-    }
-    // Si la casilla estaba en blanco porque el curso calcula, no hay valor impreso que tachar.
-    const hidden =
-      !view.showComputed &&
-      selectedFlight !== undefined &&
-      referenceFor(selectedFlight, selectedStrip.sector, selectedCell) !== null;
+  const startEdit = (item: StripItem) => (cell: StripCell, mode: EditMode) => {
+    setEditing({ itemId: item.id, cell, mode });
+    setSelection({ itemId: item.id, cell });
+  };
+
+  /** Si la casilla estaba en blanco porque el curso calcula: entonces no hay valor impreso que tachar. */
+  const hiddenCell = (flight: Flight, sector: number, cell: StripCell) =>
+    !view.showComputed && referenceFor(flight, sector, cell) !== null;
+
+  /**
+   * Lo escrito en una casilla sola, en la strip misma: en la tinta elegida y tachando lo impreso,
+   * como en papel. El editor ya rechazó lo que no puede ser (las 3520, 999 kt).
+   */
+  const saveCell = (item: StripItem, flight: Flight) => (cell: StripCell, value: string) => {
+    setEditing(null);
     act({
       type: 'mark',
       mark: {
         id: newId('marca'),
-        stripId: selectedStrip.id,
-        cell: selectedCell,
+        stripId: item.id,
+        cell,
         op: 'write',
         ink: view.ink,
         value,
-        overOriginal: !hidden,
+        overOriginal: !hiddenCell(flight, item.sector, cell),
       },
     });
-    setWriteDraft('');
-  };
-
-  const startEdit = (item: StripItem) => (fix: string, mode: EditMode) => {
-    setEditing({ itemId: item.id, fix, mode });
-    setSelection({ itemId: item.id, cell: { field: 'time', fix } });
   };
 
   /**
@@ -571,6 +527,9 @@ function ClassBoardView({
    * Guarda lo que se escribió en H, N y V de un fix, en un solo paso de deshacer. Solo lo que
    * cambió: abrir y cerrar las casillas sin tocar nada no tacha la respuesta anterior. Con Enter
    * se pasa al fix siguiente de la strip, como quien la lee de corrido.
+   *
+   * En azul es la respuesta del alumno junto al cálculo y no lo tacha. En rojo es una corrección
+   * del instructor: tacha lo impreso, si estaba a la vista.
    */
   const saveFix = (item: StripItem, flight: Flight) => (fix: string, values: FixValues, advance: boolean) => {
     const stripMarks = marksByStrip.get(item.id) ?? EMPTY_MARKS;
@@ -578,9 +537,9 @@ function ClassBoardView({
     for (const field of FIX_FIELDS) {
       const value = values[field].trim();
       const cell: StripCell = { field, fix };
-      if (value === '' || value === currentAnswer(stripMarks, item.id, cell)) continue;
-      // Es la respuesta del alumno junto al cálculo, no una corrección de lo impreso: no lo tacha.
-      marks.push({ id: newId('marca'), stripId: item.id, cell, op: 'write', ink: 'pen', value, overOriginal: false });
+      if (value === '' || value === currentAnswer(stripMarks, item.id, cell, view.ink)) continue;
+      const overOriginal = view.ink === 'red' && !hiddenCell(flight, item.sector, cell);
+      marks.push({ id: newId('marca'), stripId: item.id, cell, op: 'write', ink: view.ink, value, overOriginal });
     }
     act({ type: 'marks', marks });
     const fixes = editableFixes(flight, item.sector);
@@ -589,7 +548,7 @@ function ClassBoardView({
       setEditing(null);
       return;
     }
-    setEditing({ itemId: item.id, fix: next, mode: 'answers' });
+    setEditing({ itemId: item.id, cell: { field: 'time', fix: next }, mode: 'answers' });
     setSelection({ itemId: item.id, cell: { field: 'time', fix: next } });
   };
 
@@ -716,28 +675,6 @@ function ClassBoardView({
                 </button>
               ))}
             </div>
-            <form className={styles.writeForm} onSubmit={writeCell}>
-              <input
-                ref={writeRef}
-                className={cx(styles.writeInput, view.ink === 'red' ? styles.writeRed : styles.writePen)}
-                value={writeDraft}
-                placeholder={placeholderFor(selectedCell)}
-                inputMode={FIELD_INPUT[selectedCell.field].numeric ? 'numeric' : 'text'}
-                maxLength={FIELD_INPUT[selectedCell.field].maxLength}
-                aria-label={`Escribir en ${cellLabel(selectedCell)}`}
-                // Solo lo que la casilla pide: cifras en una hora o una velocidad, y no más de
-                // las que caben.
-                aria-invalid={writeError !== null}
-                aria-describedby={writeError !== null ? 'clase-error-escritura' : undefined}
-                onChange={(e) => {
-                  setWriteDraft(sanitizeInput(FIELD_INPUT[selectedCell.field], e.target.value));
-                  setWriteError(null);
-                }}
-              />
-              <button type="submit" className={styles.button} disabled={writeDraft.trim() === ''}>
-                Escribir
-              </button>
-            </form>
             <button type="button" className={styles.button} onClick={() => markCell('strike')}>
               Tachar
             </button>
@@ -757,16 +694,11 @@ function ClassBoardView({
             >
               Quitar marcas
             </button>
+            <span className={styles.toolLabel}>Doble clic en la casilla: escribir</span>
           </div>
         ) : (
-          <p className={styles.hint}>Elija una casilla de la strip para escribir, tachar o marcar.</p>
+          <p className={styles.hint}>Elija una casilla de la strip para tachar o marcar. Para escribir, doble clic en ella.</p>
         )}
-
-        {writeError !== null ? (
-          <p id="clase-error-escritura" className={styles.writeError} role="alert">
-            {writeError}
-          </p>
-        ) : null}
 
         {selectedEntry !== null ? (
           <p className={styles.hint}>
@@ -935,7 +867,9 @@ function ClassBoardView({
             onStartEdit={startEdit(item)}
             onSaveFix={saveFix(item, flight)}
             onSaveEntry={saveEntry(item, flight)}
+            onSaveCell={saveCell(item, flight)}
             onCancelEdit={() => setEditing(null)}
+            ink={view.ink}
             answersFolded={folded}
             entryOriginal={entryOriginalOf(flight.id, item.sector)}
           />
@@ -1175,9 +1109,9 @@ function ClassBoardView({
         <div className={styles.toolbar} role="toolbar" aria-label="Acciones sobre lo elegido">
           {stripTools ?? separatorTools ?? clockTools ?? (
             <p className={styles.hint}>
-              Elija una casilla para escribir lo que dice el alumno, tacharla o marcarla. Doble clic
-              en un fix abre su hora, nivel y velocidad. Arrastre una strip por su asa (⠿) para
-              ordenarla.
+              Doble clic en una casilla para escribir en ella lo que dice el alumno; en un fix, abre su
+              hora, nivel y velocidad. Un clic la elige para tacharla o marcarla. Arrastre una strip
+              por su asa (⠿) para ordenarla.
             </p>
           )}
         </div>

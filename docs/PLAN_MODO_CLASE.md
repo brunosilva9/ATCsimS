@@ -105,8 +105,9 @@ ejercicio guardado no cambia.
   no cambia, y la strip marca con una raya roja que la hora no es la del ejercicio.
 - **Cabecera:** el QNH, el nivel de transición, VMC o IMC y las frecuencias, junto al reloj. Sale
   del ejercicio, y el instructor la cambia durante la clase.
-- **Bahías:** dos columnas, como la planilla. A la izquierda, la strip entera del sector en que
-  viene cada vuelo, con todos sus fixes. A la derecha, debajo del reloj, la del sector siguiente.
+- **Bahías:** dos columnas, como la planilla. A la izquierda, la strip del sector en que viene
+  cada vuelo, hasta el fix puente (§8). A la derecha, debajo del reloj, la del sector siguiente:
+  el fix anterior al puente, el puente y el siguiente.
   Se puede mostrar solo una. El modelo admite más bahías, una por sector, aunque en clase se usan
   pocas.
 - **Mover:** cada strip se arrastra con el mouse dentro de su bahía o a la otra. Con teclado, se
@@ -117,10 +118,13 @@ ejercicio guardado no cambia.
 
 ### 4.3 Marcas a mano
 
-Al tocar una casilla aparece una barra con estas acciones:
+Todo se escribe en la strip misma, nunca en un campo aparte: un clic elige la casilla y la
+barra ofrece tachar, marcar y la tinta; el doble clic (o Enter sobre la casilla elegida) la abre
+para escribir ahí.
 
 - **Tachar.** El valor queda visible, cruzado, como en papel.
-- **Escribir.** Una hora, un nivel, una velocidad, un fix o un texto libre. En la hora, el nivel,
+- **Escribir (doble clic).** Una hora, un nivel, una velocidad, un fix o un texto libre, en la
+  casilla misma y en la tinta elegida. Enter o salir guardan; Escape cierra sin escribir. En la hora, el nivel,
   la velocidad y el código SSR, el valor anterior queda tachado solo. En el resto lo escrito se
   agrega, como la aproximación junto a la ruta. Cada casilla acepta solo lo que pide: cifras en la
   hora (hasta cuatro), el nivel y la velocidad; del 0 al 7 en el código SSR; mayúsculas sin
@@ -270,7 +274,13 @@ Respondidas por el usuario el 21 de diciembre de 2026:
 
 ## 8. Decisiones de desarrollo
 
-- **Nombre y ruta:** «Clase», en `/clase`, abierta desde el editor y el banco.
+- **Nombre y ruta:** «Training», en `/training`, abierta desde el editor y el banco. `/clase`, la
+  dirección anterior, redirige con el ejercicio del enlace.
+- **Fix puente:** el penúltimo del plan (usuario con el ATC, 22 de diciembre de 2026). La strip
+  del sector en que viene llega hasta él; la del siguiente muestra el fix anterior, el puente y el
+  siguiente. Los ejercicios guardados traen como transferencia el último fix, que era el valor por
+  defecto, y se leen así; un fix de transferencia anterior, elegido con una instrucción, se
+  respeta (`bridgeFix` en `stripData.ts`, que usan también la impresión y el Excel).
 - **Arrastrar y soltar:** el arrastre nativo del navegador (HTML5), porque se proyecta con mouse.
   No suma dependencias. Con teclado, Alt + ↑ / ↓ dentro de la bahía y Alt + ← / → entre bahías.
   Si más adelante se usa una pantalla táctil, se evalúa `@dnd-kit` (MIT). La vista se carga bajo

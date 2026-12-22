@@ -14,7 +14,7 @@
 import { formatHhmm, isGiven, normalize, telephonyDesignator } from '@brunosilva9/atcsims-core';
 import type { ExerciseMode, Flight, Operator, Scenario } from '@brunosilva9/atcsims-core';
 
-import { levelLabel, sectorLegs } from '../components/stripData.js';
+import { levelLabel, sectorLegs, sectorRange } from '../components/stripData.js';
 import { fitColumnWidths, type Cell, type Row, type SheetSpec } from './xlsx.js';
 
 const BOX = { borderStyle: 'thin', borderColor: '#000000' } as const;
@@ -47,7 +47,8 @@ const pad = (row: Cell[], width: number): Row => [...row, ...Array.from({ length
 
 interface StripOptions {
   readonly variant: 'APP' | 'ACC';
-  readonly sectorStart: (flight: Flight) => string | undefined;
+  /** El tramo del plan que lleva la strip; sin él, el plan entero. */
+  readonly sector?: (flight: Flight) => { fromFix?: string; toFix?: string };
 }
 
 /**
@@ -56,7 +57,10 @@ interface StripOptions {
  * de entrada y la hora de cada fix. La ruta va al final de la fila de arriba.
  */
 export function stripRows(flights: readonly Flight[], operators: readonly Operator[], options: StripOptions): Row[] {
-  const sectors = flights.map((flight) => ({ flight, legs: sectorLegs(flight, options.sectorStart(flight)) }));
+  const sectors = flights.map((flight) => {
+    const range = options.sector?.(flight) ?? {};
+    return { flight, legs: sectorLegs(flight, range.fromFix, range.toFix) };
+  });
   const onwardCount = Math.max(0, ...sectors.map((s) => s.legs.length - 1));
   const width = 6 + onwardCount + 1;
   const onwardHead = (label: string) => Array.from({ length: onwardCount }, (_, i): Cell => ({ value: i === 0 ? label : '', ...HEAD }));
@@ -184,7 +188,7 @@ export function printSheets(
   operators: readonly Operator[]
 ): SheetSpec[] {
   const title = sheetTitle(scenario);
-  const app: StripOptions = { variant: 'APP', sectorStart: () => undefined };
+  const app: StripOptions = { variant: 'APP' };
   const diagram = (name: string, lines: readonly string[]) =>
     sheet(name, lines, diagramRows(scenario.flights, scenario.startTime, scenario.durationMin), 2);
 
@@ -198,10 +202,11 @@ export function printSheets(
     ];
   }
   return [
-    sheet('Strips APP', [title], stripRows(scenario.flights, operators, app), 2),
-    sheet('Sector siguiente', [title, 'Copia del sector siguiente (ACC), desde el fix de transferencia.'], stripRows(scenario.flights, operators, {
+    // Como en la hoja impresa: cada sector con su tramo, partidos en el fix puente.
+    sheet('Strips APP', [title], stripRows(scenario.flights, operators, { variant: 'APP', sector: (flight) => sectorRange(flight, 0) }), 2),
+    sheet('Sector siguiente', [title, 'Copia del sector siguiente (ACC): el fix anterior al puente, el puente y lo que sigue.'], stripRows(scenario.flights, operators, {
       variant: 'ACC',
-      sectorStart: (flight) => flight.transferFix ?? undefined,
+      sector: (flight) => sectorRange(flight, 1),
     }), 2),
     diagram('Diagrama', [title, `Diagrama tiempo × punto — ${formatHhmm(scenario.startTime)} a ${formatHhmm(scenario.startTime + scenario.durationMin)} UTC`]),
   ];
